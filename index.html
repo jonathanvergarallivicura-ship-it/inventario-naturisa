@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Existencias · Naturisa</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#14213d;--mut:#667085;--line:#e4e7ec;--pri:#0b4f8a;--ok:#1a7f4b;--bad:#b42318}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--pri);color:#fff;padding:12px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;flex:1}
+button,select,input{font:inherit}
+.btn{background:#fff;color:var(--pri);border:0;border-radius:6px;padding:7px 12px;cursor:pointer;font-weight:600}
+.btn.pri{background:var(--pri);color:#fff}.btn:disabled{opacity:.5;cursor:default}
+.btn.sec{background:transparent;color:#fff;border:1px solid #ffffff88}
+main{max-width:1280px;margin:0 auto;padding:20px}
+#login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9}
+#login form{background:#fff;border:1px solid var(--line);border-radius:12px;padding:28px;width:340px;display:grid;gap:12px}
+#login h2{margin:0 0 4px;color:var(--pri)}
+#login input{padding:10px;border:1px solid var(--line);border-radius:6px}
+#msg{color:var(--bad);min-height:18px;font-size:13px;line-height:1.35}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi b{display:block;font-size:24px}.kpi span{color:var(--mut);font-size:12px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.bar input,.bar select{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.bar input[type=search]{flex:1;min-width:220px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:65vh}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.name{white-space:normal;min-width:260px}
+th{background:#f9fafb;cursor:pointer;position:sticky;top:0;font-size:12px;text-transform:uppercase;color:var(--mut)}
+th.on::after{content:" ▲"}th.on.d::after{content:" ▼"}
+.foot{display:flex;justify-content:space-between;padding:10px 4px;color:var(--mut)}
+.foot button{padding:5px 10px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}
+#prog{display:none;background:#e8f1fb;border:1px solid #b9d4f0;color:#0b3d6b;padding:10px 14px;border-radius:8px;margin-bottom:12px}
+.empty{padding:40px;text-align:center;color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="login"><form id="lf">
+  <h2>Existencias</h2><div style="color:var(--mut)">Ingresa con tu usuario corporativo</div>
+  <input id="u" placeholder="Usuario" autocomplete="username" required>
+  <input id="p" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+  <button class="btn pri" id="lb">Ingresar</button><div id="msg"></div>
+</form></div>
+
+<header>
+  <h1>Existencias por bodega <small id="who" style="font-weight:400;opacity:.85"></small></h1>
+  <button class="btn" id="csv">Exportar CSV</button>
+  <button class="btn sec" id="out">Cerrar sesión</button>
+</header>
+<main>
+  <div id="prog"></div>
+  <div class="bar">
+    <select id="fb"></select>
+    <button class="btn pri" id="go">Consultar</button>
+    <input type="search" id="q" placeholder="Buscar por código SAP, código interno o descripción…">
+    <select id="fe"><option value="">Todo</option><option value="pos">Con stock</option></select>
+  </div>
+  <section class="kpis">
+    <div class="kpi"><b id="k1">0</b><span>Materiales con stock</span></div>
+    <div class="kpi"><b id="k2">0</b><span>Unidades (filtro)</span></div>
+    <div class="kpi"><b id="k3">0</b><span>Bodegas</span></div>
+    <div class="kpi"><b id="k4">–</b><span id="k4t">Corte</span></div>
+  </section>
+  <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table>
+  <div id="empty" class="empty">Elige una bodega y pulsa «Consultar».</div></div>
+  <div class="foot"><span id="count"></span><span><button id="prev">‹</button> <span id="pg"></span> <button id="next">›</button></span></div>
+</main>
+<script>
+/* CONFIG: pon aqui la URL de TU Worker. El destino queda fijo; no se acepta por la URL. */
+const WORKER = "https://inventario-naturisa.jonathan-vergarallivicura.workers.dev";
+const REQUEST_TYPE = 23, COMPANY = 3, PAGE = 1000, LOTE = 5000;
+
+const SIN_ACCESO="No tienes acceso a las existencias. Tus credenciales son válidas, pero tu perfil no tiene permiso. Solicítalo a tu jefe o a TI.";
+const $=id=>document.getElementById(id);
+const norm=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const tok=()=>sessionStorage.getItem("nat_token");
+let ITEMS=null, WH=[], rows=[], sortK="name", sortD=1, page=1, corte=null;
+const COLS=[["codeSap","Cód. SAP"],["name","Descripción"],["unidad","Und."],["sucursal","Sucursal"],["bodega","Bodega"],["stock","Stock",1]];
+const PS=50;
+
+async function api(path,{method="GET",params,body}={}){
+  const u=new URL(WORKER+path); if(params)for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);
+  const h={"Content-Type":"application/json"}; if(tok())h.Authorization="Bearer "+tok();
+  const r=await fetch(u,{method,headers:h,body:body?JSON.stringify(body):undefined});
+  // Credenciales validas pero el rol no puede ver materiales/stock -> sin acceso
+  if(r.status===403||(r.status===401&&path!=="/auth"&&!ITEMS)) throw new Error("SINACCESO");
+  if(r.status===401){ if(path!=="/auth"){logout("Sesión vencida, ingresa de nuevo.");} throw new Error("401"); }
+  if(!r.ok) throw new Error("Error "+r.status);
+  return r.json();
+}
+function logout(m){sessionStorage.clear();ITEMS=null;rows=[];$("login").style.display="flex";$("msg").textContent=m||"";$("p").value="";}
+$("out").onclick=()=>logout();
+
+$("lf").onsubmit=async e=>{e.preventDefault();$("lb").disabled=true;$("msg").textContent="";
+  try{
+    const r=await api("/auth",{method:"POST",body:{userName:$("u").value.trim(),password:$("p").value}});
+    const d=r.data||{};
+    if(!d.token) throw new Error("Credenciales inválidas");
+    if(d.twoFactorRequired) throw new Error("Tu usuario requiere 2FA: no soportado aquí.");
+    if(d.forceChangePasswordRequired) throw new Error("Debes cambiar tu clave en el portal primero.");
+    sessionStorage.setItem("nat_token",d.token);
+    sessionStorage.setItem("nat_name",(d.usuario&&d.usuario.firstNames)||$("u").value);
+    $("p").value="";start();
+  }catch(x){$("msg").textContent=x.message==="401"?"Usuario o contraseña incorrectos":x.message}
+  $("lb").disabled=false};
+
+function prog(t){const p=$("prog");p.style.display=t?"block":"none";p.textContent=t||""}
+
+async function start(){
+  $("login").style.display="none";$("who").textContent="· "+(sessionStorage.getItem("nat_name")||"");
+  await cargarCatalogo();
+}
+async function cargarCatalogo(){
+  if(ITEMS) return;
+  const m=new Map(); let page=1,total=1;
+  try{
+    while(page<=total){
+      prog(`Cargando catálogo… página ${page}/${total}`);
+      const d=(await api("/item",{params:{companyId:COMPANY,PageNumber:page,PageSize:PAGE,category:"MATERIAL",status:"ACTIVO",
+        requestTypeId:REQUEST_TYPE,includeItemType:"true",includeItemGroup:"true",includeSubsidiaryWarehouses:"true"}})).data;
+      total=d.totalPages; for(const it of d.data) m.set(it.idItem,it); page++;
+    }
+  }catch(e){
+    if(e.message==="SINACCESO"){logout(SIN_ACCESO);return}
+    prog("No se pudo cargar el catálogo: "+e.message);return}
+  if(!m.size){logout(SIN_ACCESO);return}
+  ITEMS=[...m.values()];
+  const w=new Map();
+  for(const it of ITEMS)for(const x of it.subsidiaryWarehouses||[]) if(!w.has(x.warehouseId))
+    w.set(x.warehouseId,{id:x.warehouseId,code:x.warehouseCode,name:x.warehouseName,subs:new Set()}), w.get(x.warehouseId).subs.add(x.subsidiaryName);
+  else w.get(x.warehouseId).subs.add(x.subsidiaryName);
+  WH=[...w.values()].sort((a,b)=>String(a.code).localeCompare(b.code));
+  $("fb").innerHTML='<option value="">Elige una bodega…</option><option value="*">TODAS (lento)</option>'+
+    WH.map(x=>`<option value="${x.id}">${x.code} · ${x.name||""}</option>`).join("");
+  prog(`Catálogo listo: ${ITEMS.length.toLocaleString("es-EC")} materiales, ${WH.length} bodegas.`);
+  setTimeout(()=>prog(""),3000);
+}
+
+$("go").onclick=async()=>{
+  const sel=$("fb").value; if(!sel||!ITEMS) return;
+  $("go").disabled=true; rows=[];
+  const pares=[],meta=[];
+  for(const it of ITEMS){const vistos=new Map();
+    for(const x of it.subsidiaryWarehouses||[]){
+      if(x.status&&x.status!=="ACTIVO")continue; if(sel!=="*"&&String(x.warehouseId)!==sel)continue;
+      if(!vistos.has(x.warehouseId))vistos.set(x.warehouseId,{x,subs:[]}); vistos.get(x.warehouseId).subs.push(x.subsidiaryName)}
+    for(const[wid,v]of vistos){pares.push({itemId:it.idItem,warehouseId:wid,warehouseCode:v.x.warehouseCode});
+      meta.push({it,x:v.x,subs:[...new Set(v.subs)].filter(Boolean).sort()})}}
+  try{
+    for(let i=0;i<pares.length;i+=LOTE){
+      prog(`Consultando stock… ${Math.min(i+LOTE,pares.length).toLocaleString("es-EC")} / ${pares.length.toLocaleString("es-EC")}`);
+      const lote=pares.slice(i,i+LOTE), res=(await api("/item/stock",{method:"POST",body:lote})).data;
+      if(res.length!==lote.length) throw new Error("La respuesta no coincide con la consulta");
+      res.forEach((r,j)=>{ if(r.itemId!==lote[j].itemId) throw new Error("Orden de respuesta inesperado");
+        const q=Number(r.quantity)||0; if(!q) return; const {it,x,subs}=meta[i+j];
+        rows.push({codeSap:it.codeSap,code:it.code,name:it.name,unidad:it.baseUnitMsrAb,sucursal:subs.join(", "),
+          bodega:`${x.warehouseCode} ${x.warehouseName||""}`.trim(),stock:q})});
+    }
+    corte=new Date(); prog("");
+  }catch(e){prog("Error: "+e.message)}
+  $("go").disabled=false; page=1; render();
+};
+
+function filtered(){
+  const q=norm($("q").value),e=$("fe").value;
+  const r=rows.filter(x=>(!q||norm(x.codeSap+" "+x.code+" "+x.name).includes(q))&&(!e||x.stock>0));
+  r.sort((a,b)=>{const A=a[sortK],B=b[sortK];
+    return (typeof A==="number"&&typeof B==="number"?A-B:String(A??"").localeCompare(String(B??""),"es",{numeric:true}))*sortD});
+  return r}
+function render(){
+  $("head").innerHTML=COLS.map(([k,t,n])=>`<th data-k="${k}" class="${n?"n ":""}${k===sortK?"on"+(sortD<0?" d":""):""}">${t}</th>`).join("");
+  const r=filtered(),tp=Math.max(1,Math.ceil(r.length/PS));page=Math.min(page,tp);
+  $("body").innerHTML=r.slice((page-1)*PS,page*PS).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${String(x.name??"").replace(/</g,"&lt;")}</td><td>${x.unidad??""}</td><td>${x.sucursal}</td><td>${x.bodega}</td><td class="n">${x.stock.toLocaleString("es-EC")}</td></tr>`).join("");
+  $("empty").style.display=r.length?"none":"block";
+  if(rows.length&&!r.length)$("empty").textContent="Sin resultados.";
+  $("k1").textContent=new Set(r.map(x=>x.codeSap)).size.toLocaleString("es-EC");
+  $("k2").textContent=r.reduce((a,x)=>a+x.stock,0).toLocaleString("es-EC");
+  $("k3").textContent=new Set(r.map(x=>x.bodega)).size;
+  $("k4").textContent=corte?corte.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"}):"–";
+  $("count").textContent=r.length.toLocaleString("es-EC")+" registros";$("pg").textContent=page+" / "+tp;
+  $("prev").disabled=page<=1;$("next").disabled=page>=tp}
+function csv(){const r=filtered(),h=["codeSap","code","name","unidad","sucursal","bodega","stock"],q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const t="\ufeff"+[h.join(",")].concat(r.map(x=>h.map(k=>q(x[k])).join(","))).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download="existencias.csv";a.click()}
+$("q").oninput=()=>{page=1;render()};$("fe").onchange=()=>{page=1;render()};
+$("head").onclick=e=>{const k=e.target.dataset.k;if(!k)return;sortD=sortK===k?-sortD:1;sortK=k;render()};
+$("prev").onclick=()=>{page--;render()};$("next").onclick=()=>{page++;render()};$("csv").onclick=csv;
+render();
+if(tok()) start();
+</script>
+</body>
+</html>
