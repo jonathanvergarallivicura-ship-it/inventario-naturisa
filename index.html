@@ -168,14 +168,16 @@ let ITEMS=null, WH=[], rows=[], sortK="name", sortD=1, page=1, corte=null;
 const COLS=[["codeSap","Cód. SAP"],["name","Descripción"],["unidad","Und."],["sucursal","Empresa"],["bodega","Bodega"],["stock","Stock",1]];
 const PS=50;
 
+const TIMEOUT_MS=90000, REINT=5;
 async function api(path,{method="GET",params,body}={}){
   const u=new URL(WORKER+path); if(params)for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);
   const h={"Content-Type":"application/json"}; if(tok())h.Authorization="Bearer "+tok();
   let r;
   for(let i=0;;i++){ /* el gateway da 502/503 transitorios con lotes grandes: reintentar con espera */
-    try{ r=await fetch(u,{method,headers:h,body:body?JSON.stringify(body):undefined}); }
-    catch(e){ if(i<3){await new Promise(z=>setTimeout(z,1500*(i+1)));continue} throw new Error("Sin conexión con el servidor") }
-    if([429,500,502,503,504].includes(r.status)&&i<3){await new Promise(z=>setTimeout(z,1500*(i+1)));continue}
+    const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),TIMEOUT_MS); /* sin timeout una consulta colgada deja la carga trabada para siempre */
+    try{ r=await fetch(u,{method,headers:h,body:body?JSON.stringify(body):undefined,signal:ac.signal}); clearTimeout(tm); }
+    catch(e){ clearTimeout(tm); if(i<REINT){await new Promise(z=>setTimeout(z,1500*(i+1)));continue} throw new Error(e.name==="AbortError"?"El servidor no respondió a tiempo":"Sin conexión con el servidor") }
+    if([429,500,502,503,504].includes(r.status)&&i<REINT){await new Promise(z=>setTimeout(z,1500*(i+1)));continue}
     break;
   }
   // Credenciales validas pero el rol no puede ver materiales/stock -> sin acceso
@@ -208,7 +210,7 @@ async function start(){
 }
 /* Tipos de almacen donde se encontro stock real (3 insumos, 4 mat/rep, 7 equipos, 9 dep. medico, 12 transito, 14 ext.) */
 const TIPOS_ALM=[3,4,7,9,12,14];
-let MODO_REDUCIDO=false;
+let MODO_REDUCIDO=false, FALLAS=[];
 async function cargarCatalogo(){
   if(ITEMS) return;
   try{
@@ -259,14 +261,16 @@ async function descubrirAlmacenes(){
    IMPORTANTE: el servicio toma el centro SAP del primer almacen de la consulta y devuelve 0 para otros
    centros/empresas. Cada lote lleva UN SOLO almacen. */
 async function traerStock(sel,conc,onProg){
+  FALLAS=[];
   const lista=sel==="*"?WH:WH.filter(w=>String(w.idWarehouse)===sel), out=[];
   const lotes=[]; for(const w of lista) for(let i=0;i<ITEMS.length;i+=LOTE) lotes.push({w,i});
   const total=lista.length*ITEMS.length; let hechos=0, sig=0;
   async function worker(){
     while(sig<lotes.length){const {w,i}=lotes[sig++], its=ITEMS.slice(i,i+LOTE);
       const lote=its.map(it=>({itemId:it.idItem,warehouseId:w.idWarehouse,warehouseCode:w.code}));
-      const res=(await api("/item/stock",{method:"POST",body:lote})).data;
-      if(res.length!==lote.length) throw new Error("La respuesta no coincide con la consulta");
+      let res; try{ res=(await api("/item/stock",{method:"POST",body:lote})).data; }
+      catch(e){ if(e.message==="SINACCESO"||e.message==="401") throw e; FALLAS.push(w.code); hechos+=lote.length; onProg(hechos,total); continue }
+      if(res.length!==lote.length){ FALLAS.push(w.code); hechos+=lote.length; onProg(hechos,total); continue }
       res.forEach((r,j)=>{ if(r.itemId!==its[j].idItem) throw new Error("Orden de respuesta inesperado");
         const q=Number(r.quantity)||0; if(!q) return; const it=its[j];
         out.push({idItem:it.idItem,codeSap:it.codeSap,code:it.code,name:it.name,unidad:it.baseUnitMsrAb,sucursal:w.companyName||"",
@@ -282,7 +286,8 @@ const fmtP=(a,b)=>`Consultando stock… ${a.toLocaleString("es-EC")} / ${b.toLoc
 $("go").onclick=async()=>{
   const sel=$("fb").value; if(!sel||!ITEMS) return;
   $("go").disabled=true; rows=[];
-  try{ rows=await traerStock(sel,2,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog(""); }
+  try{ rows=await traerStock(sel,2,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog("");
+    if(FALLAS.length){ const u=[...new Set(FALLAS)].join(", "); prog("ATENCIÓN: faltaron "+FALLAS.length+" lotes (almacenes: "+u+"). Los datos están INCOMPLETOS. Pulsa de nuevo «Cargar inventario completo».") } }
   catch(e){prog("Error: "+e.message)}
   $("go").disabled=false; page=1; V=null; DF=null; $("det").style.display="none"; poblarFiltros(); if(rows.length&&corte)renderDash(); render();
 };
