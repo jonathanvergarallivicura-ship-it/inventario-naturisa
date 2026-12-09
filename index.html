@@ -229,6 +229,16 @@ async function start(){
 /* Tipos de almacen donde se encontro stock real (3 insumos, 4 mat/rep, 7 equipos, 9 dep. medico, 12 transito, 14 ext.) */
 const TIPOS_ALM=[3,4,7,9,12,14];
 let MODO_REDUCIDO=false, FALLAS=[];
+function pintarBodegas(){
+  $("fb").innerHTML='<option value="">Elige una bodega…</option><option value="*">TODAS (lento)</option>'+
+    WH.map(x=>`<option value="${x.idWarehouse}">${x.code} · ${x.name||""}</option>`).join("");
+}
+/* si la sesion quedo en modo reducido (el Worker aun no tenia /warehouse), se reintenta la deteccion completa */
+async function reintentarAlmacenes(){
+  if(!MODO_REDUCIDO) return;
+  prog("Reintentando detectar todos los almacenes…");
+  try{ await descubrirAlmacenes(); pintarBodegas(); }catch(e){ if(e.message==="SINACCESO") throw e; }
+}
 async function cargarCatalogo(){
   if(ITEMS) return;
   try{
@@ -244,8 +254,7 @@ async function cargarCatalogo(){
   try{ await descubrirAlmacenes(); }catch(e){
     if(e.message==="SINACCESO"){ITEMS=null;logout(SIN_ACCESO);return}
     prog("No se pudieron determinar los almacenes: "+e.message);return}
-  $("fb").innerHTML='<option value="">Elige una bodega…</option><option value="*">TODAS (lento)</option>'+
-    WH.map(x=>`<option value="${x.idWarehouse}">${x.code} · ${x.name||""}</option>`).join("");
+  pintarBodegas();
   prog(`Catálogo listo: ${ITEMS.length.toLocaleString("es-EC")} materiales, ${WH.length} bodegas con stock`+(MODO_REDUCIDO?" (modo reducido: faltan almacenes fuera del mapa del portal)":"")+".");
   setTimeout(()=>prog(""),6000);
 }
@@ -303,7 +312,7 @@ const fmtP=(a,b)=>`Consultando stock… ${a.toLocaleString("es-EC")} / ${b.toLoc
 
 $("go").onclick=async()=>{
   const sel=$("fb").value; if(!sel||!ITEMS) return;
-  $("go").disabled=true; const prev=rows; /* se conservan los datos anteriores hasta que la nueva carga termine */
+  $("go").disabled=true; try{ await reintentarAlmacenes(); }catch(e){} const prev=rows; /* se conservan los datos anteriores hasta que la nueva carga termine */
   try{ rows=await traerStock(sel,2,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog("");
     if(FALLAS.length){ const u=[...new Set(FALLAS)].join(", "); prog("ATENCIÓN: faltaron "+FALLAS.length+" lotes (almacenes: "+u+"). Los datos están INCOMPLETOS. Pulsa de nuevo «Cargar inventario completo».") } }
   catch(e){prog("Error: "+e.message); rows=prev}
@@ -379,7 +388,7 @@ function renderDash(){
 $("dgo").onclick=async()=>{
   if(!ITEMS){prog("Espera a que termine de cargar el catálogo.");return}
   $("dgo").disabled=true;
-  try{ rows=await traerStock("*",3,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog(""); DF=null; $("det").style.display="none"; V=null; poblarFiltros(); renderDash(); page=1; render(); }
+  try{ await reintentarAlmacenes(); rows=await traerStock("*",3,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog(""); DF=null; $("det").style.display="none"; V=null; poblarFiltros(); renderDash(); page=1; render(); }
   catch(e){prog("Error: "+e.message)}
   $("dgo").disabled=false;
 };
@@ -444,6 +453,8 @@ function renderRot(){
   const kp=(a,b,c,d,e)=>{for(const [i,v] of [["r1",a],["r2",b],["r3",c],["r4",d],["r5",e]]) $(i).textContent=v};
   if(!rows.length||!CONS){ B.innerHTML=""; E.style.display="block"; ROT=null; kp("–","–","–","–","–"); $("rCount").textContent="";
     E.textContent=!rows.length?"Primero carga el inventario completo en el Dashboard.":"Pulsa «Cargar consumo» para traer los meses completos desde enero de 2026."; return }
+  if(!rows.some(r=>empId(r.sucursal))){ B.innerHTML=""; E.style.display="block"; ROT=null; kp("–","–","–","–","–"); $("rCount").textContent="";
+    E.textContent="El inventario cargado no trae la empresa de cada almacén (sesión en modo reducido). Pulsa «Cargar inventario completo» otra vez en el Dashboard, o cierra sesión y vuelve a entrar."; return }
   const R=calcRot(), cl=$("rC").value, o=$("rO").value;
   $("rhC").textContent=`Consumo ${R.N} ${R.N===1?"mes":"meses"}`;
   $("rinfo").textContent=`Consumo de ${CONS.meses[CONS.meses.length-R.N].y}-${p2(CONS.meses[CONS.meses.length-R.N].m)} a ${CONS.meses[CONS.meses.length-1].y}-${p2(CONS.meses[CONS.meses.length-1].m)} (${R.dias} días). Stock: el de hoy.`;
