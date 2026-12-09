@@ -96,7 +96,7 @@ nav.tabs button.on{background:#ffffff26;opacity:1}
     <div class="chart" id="det" style="display:none">
       <div class="top"><b>Detalle:</b><span class="chip" id="detChip"></span>
         <button class="btn line" id="detClear">Quitar filtro</button><span class="tot" id="detTot"></span></div>
-      <div class="scroll"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Bodega</th><th>Sucursal</th><th>Und.</th><th class="n">Stock</th></tr></thead><tbody id="detBody"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Bodega</th><th>Empresa</th><th>Und.</th><th class="n">Stock</th></tr></thead><tbody id="detBody"></tbody></table></div>
       <p class="hint" id="detNote"></p>
     </div>
     <p class="hint">Sin valorización: tu perfil no recibe costos del gateway. Las cantidades no se pueden sumar entre unidades distintas (und, kg, lt…).</p>
@@ -123,20 +123,26 @@ nav.tabs button.on{background:#ffffff26;opacity:1}
 <script>
 /* CONFIG: pon aqui la URL de TU Worker. El destino queda fijo; no se acepta por la URL. */
 const WORKER = "https://inventario-naturisa.jonathan-vergarallivicura.workers.dev";
-const REQUEST_TYPE = 23, COMPANY = 3, PAGE = 1000, LOTE = 5000;
+const REQUEST_TYPE = 23, COMPANY = 3, PAGE = 1000, LOTE = 2000;
 
 const SIN_ACCESO="No tienes acceso a las existencias. Tus credenciales son válidas, pero tu perfil no tiene permiso. Solicítalo a tu jefe o a TI.";
 const $=id=>document.getElementById(id);
 const norm=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const tok=()=>sessionStorage.getItem("nat_token");
 let ITEMS=null, WH=[], rows=[], sortK="name", sortD=1, page=1, corte=null;
-const COLS=[["codeSap","Cód. SAP"],["name","Descripción"],["unidad","Und."],["sucursal","Sucursal"],["bodega","Bodega"],["stock","Stock",1]];
+const COLS=[["codeSap","Cód. SAP"],["name","Descripción"],["unidad","Und."],["sucursal","Empresa"],["bodega","Bodega"],["stock","Stock",1]];
 const PS=50;
 
 async function api(path,{method="GET",params,body}={}){
   const u=new URL(WORKER+path); if(params)for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);
   const h={"Content-Type":"application/json"}; if(tok())h.Authorization="Bearer "+tok();
-  const r=await fetch(u,{method,headers:h,body:body?JSON.stringify(body):undefined});
+  let r;
+  for(let i=0;;i++){ /* el gateway da 502/503 transitorios con lotes grandes: reintentar con espera */
+    try{ r=await fetch(u,{method,headers:h,body:body?JSON.stringify(body):undefined}); }
+    catch(e){ if(i<3){await new Promise(z=>setTimeout(z,1500*(i+1)));continue} throw new Error("Sin conexión con el servidor") }
+    if([429,500,502,503,504].includes(r.status)&&i<3){await new Promise(z=>setTimeout(z,1500*(i+1)));continue}
+    break;
+  }
   // Credenciales validas pero el rol no puede ver materiales/stock -> sin acceso
   if(r.status===403||(r.status===401&&path!=="/auth"&&!ITEMS)) throw new Error("SINACCESO");
   if(r.status===401){ if(path!=="/auth"){logout("Sesión vencida, ingresa de nuevo.");} throw new Error("401"); }
@@ -165,59 +171,75 @@ async function start(){
   $("login").style.display="none";$("who").textContent="· "+(sessionStorage.getItem("nat_name")||"");
   await cargarCatalogo();
 }
+/* Tipos de almacen donde se encontro stock real (3 insumos, 4 mat/rep, 7 equipos, 9 dep. medico, 12 transito, 14 ext.) */
+const TIPOS_ALM=[3,4,7,9,12,14];
+let MODO_REDUCIDO=false;
 async function cargarCatalogo(){
   if(ITEMS) return;
-  const m=new Map(); let page=1,total=1;
   try{
-    while(page<=total){
-      prog(`Cargando catálogo… página ${page}/${total}`);
-      const d=(await api("/item",{params:{companyId:COMPANY,PageNumber:page,PageSize:PAGE,category:"MATERIAL",status:"ACTIVO",
-        requestTypeId:REQUEST_TYPE,includeItemType:"true",includeItemGroup:"true",includeSubsidiaryWarehouses:"true"}})).data;
-      total=d.totalPages; for(const it of d.data) m.set(it.idItem,it); page++;
-    }
+    prog("Cargando catálogo de materiales… (unos 15 segundos)");
+    /* /item IGNORA PageNumber: PageSize=25000 devuelve los ~19.000 materiales en una sola llamada (sin mapa de almacenes) */
+    const d=(await api("/item",{params:{companyId:COMPANY,PageNumber:1,PageSize:25000,category:"MATERIAL",status:"ACTIVO",
+      requestTypeId:REQUEST_TYPE,includeSubsidiaryWarehouses:"false"}})).data;
+    const m=new Map(); for(const it of d.data) m.set(it.idItem,it); ITEMS=[...m.values()];
   }catch(e){
     if(e.message==="SINACCESO"){logout(SIN_ACCESO);return}
     prog("No se pudo cargar el catálogo: "+e.message);return}
-  if(!m.size){logout(SIN_ACCESO);return}
-  ITEMS=[...m.values()];
-  const w=new Map();
-  for(const it of ITEMS)for(const x of it.subsidiaryWarehouses||[]) if(!w.has(x.warehouseId))
-    w.set(x.warehouseId,{id:x.warehouseId,code:x.warehouseCode,name:x.warehouseName,subs:new Set()}), w.get(x.warehouseId).subs.add(x.subsidiaryName);
-  else w.get(x.warehouseId).subs.add(x.subsidiaryName);
-  WH=[...w.values()].sort((a,b)=>String(a.code).localeCompare(b.code));
+  if(!ITEMS.length){ITEMS=null;logout(SIN_ACCESO);return}
+  try{ await descubrirAlmacenes(); }catch(e){
+    if(e.message==="SINACCESO"){ITEMS=null;logout(SIN_ACCESO);return}
+    prog("No se pudieron determinar los almacenes: "+e.message);return}
   $("fb").innerHTML='<option value="">Elige una bodega…</option><option value="*">TODAS (lento)</option>'+
-    WH.map(x=>`<option value="${x.id}">${x.code} · ${x.name||""}</option>`).join("");
-  prog(`Catálogo listo: ${ITEMS.length.toLocaleString("es-EC")} materiales, ${WH.length} bodegas.`);
-  setTimeout(()=>prog(""),3000);
+    WH.map(x=>`<option value="${x.idWarehouse}">${x.code} · ${x.name||""}</option>`).join("");
+  prog(`Catálogo listo: ${ITEMS.length.toLocaleString("es-EC")} materiales, ${WH.length} bodegas con stock`+(MODO_REDUCIDO?" (modo reducido: faltan almacenes fuera del mapa del portal)":"")+".");
+  setTimeout(()=>prog(""),6000);
+}
+/* Detecta que almacenes tienen stock: muestra de materiales contra cada almacen candidato (UN almacen por consulta) */
+async function descubrirAlmacenes(){
+  let cand=null;
+  try{
+    const r=(await api("/warehouse",{params:{PageSize:1000}})).data; const l=Array.isArray(r)?r:r.data;
+    cand=l.filter(w=>TIPOS_ALM.includes(w.warehouseTypeId)&&(!w.status||w.status==="ACTIVO"));
+  }catch(e){ if(e.message==="SINACCESO") throw e; cand=null }
+  if(!cand||!cand.length){ /* Worker sin la ruta /warehouse: se usa el mapa de los primeros 1000 materiales */
+    prog("Descubriendo almacenes (modo reducido)…");
+    const d=(await api("/item",{params:{companyId:COMPANY,PageNumber:1,PageSize:1000,category:"MATERIAL",status:"ACTIVO",
+      requestTypeId:REQUEST_TYPE,includeSubsidiaryWarehouses:"true"}})).data.data;
+    const m=new Map();
+    for(const it of d)for(const x of it.subsidiaryWarehouses||[]) m.set(x.warehouseId,{idWarehouse:x.warehouseId,code:x.warehouseCode,name:x.warehouseName,companyName:""});
+    WH=[...m.values()].sort((a,b)=>String(a.code).localeCompare(b.code)); MODO_REDUCIDO=true; return;
+  }
+  MODO_REDUCIDO=false;
+  const muestra=ITEMS.filter((_,i)=>i%10===0), con=[]; let sig=0, hechos=0;
+  async function w(){ while(sig<cand.length){const a=cand[sig++];
+    const lote=muestra.map(it=>({itemId:it.idItem,warehouseId:a.idWarehouse,warehouseCode:a.code}));
+    const res=(await api("/item/stock",{method:"POST",body:lote})).data;
+    if(res.some(r=>Number(r.quantity)>0)) con.push(a);
+    prog(`Detectando almacenes con stock… ${++hechos}/${cand.length}`);}}
+  await Promise.all([w(),w(),w(),w()]);
+  WH=con.sort((a,b)=>String(a.code).localeCompare(b.code));
 }
 
-/* Arma los pares material x bodega (sel = id de bodega o "*" para todas) */
-function armarPares(sel){
-  const pares=[],meta=[];
-  for(const it of ITEMS){const vistos=new Map();
-    for(const x of it.subsidiaryWarehouses||[]){
-      if(x.status&&x.status!=="ACTIVO")continue; if(sel!=="*"&&String(x.warehouseId)!==sel)continue;
-      if(!vistos.has(x.warehouseId))vistos.set(x.warehouseId,{x,subs:[]}); vistos.get(x.warehouseId).subs.push(x.subsidiaryName)}
-    for(const[wid,v]of vistos){pares.push({itemId:it.idItem,warehouseId:wid,warehouseCode:v.x.warehouseCode});
-      meta.push({it,x:v.x,subs:[...new Set(v.subs)].filter(Boolean).sort()})}}
-  return {pares,meta};
-}
-/* Consulta el stock por lotes (conc = lotes en paralelo). La respuesta se empareja por POSICION. */
+/* Consulta el stock por lotes (conc = lotes en paralelo). La respuesta se empareja por POSICION.
+   IMPORTANTE: el servicio toma el centro SAP del primer almacen de la consulta y devuelve 0 para otros
+   centros/empresas. Cada lote lleva UN SOLO almacen. */
 async function traerStock(sel,conc,onProg){
-  const {pares,meta}=armarPares(sel), out=[]; let hechos=0, sig=0;
-  const lotes=Math.ceil(pares.length/LOTE);
+  const lista=sel==="*"?WH:WH.filter(w=>String(w.idWarehouse)===sel), out=[];
+  const lotes=[]; for(const w of lista) for(let i=0;i<ITEMS.length;i+=LOTE) lotes.push({w,i});
+  const total=lista.length*ITEMS.length; let hechos=0, sig=0;
   async function worker(){
-    while(sig<lotes){const k=sig++, i=k*LOTE, lote=pares.slice(i,i+LOTE);
+    while(sig<lotes.length){const {w,i}=lotes[sig++], its=ITEMS.slice(i,i+LOTE);
+      const lote=its.map(it=>({itemId:it.idItem,warehouseId:w.idWarehouse,warehouseCode:w.code}));
       const res=(await api("/item/stock",{method:"POST",body:lote})).data;
       if(res.length!==lote.length) throw new Error("La respuesta no coincide con la consulta");
-      res.forEach((r,j)=>{ if(r.itemId!==lote[j].itemId) throw new Error("Orden de respuesta inesperado");
-        const q=Number(r.quantity)||0; if(!q) return; const {it,x,subs}=meta[i+j];
-        out.push({idItem:it.idItem,codeSap:it.codeSap,code:it.code,name:it.name,unidad:it.baseUnitMsrAb,sucursal:subs.join(", "),
-          bodega:`${x.warehouseCode} ${x.warehouseName||""}`.trim(),stock:q})});
-      hechos+=lote.length; onProg(hechos,pares.length);
+      res.forEach((r,j)=>{ if(r.itemId!==its[j].idItem) throw new Error("Orden de respuesta inesperado");
+        const q=Number(r.quantity)||0; if(!q) return; const it=its[j];
+        out.push({idItem:it.idItem,codeSap:it.codeSap,code:it.code,name:it.name,unidad:it.baseUnitMsrAb,sucursal:w.companyName||"",
+          bodega:`${w.code} ${w.name||""}`.trim(),stock:q})});
+      hechos+=lote.length; onProg(hechos,total);
     }
   }
-  await Promise.all(Array.from({length:Math.min(conc,lotes)},worker));
+  await Promise.all(Array.from({length:Math.min(conc,lotes.length)},worker));
   return out;
 }
 const fmtP=(a,b)=>`Consultando stock… ${a.toLocaleString("es-EC")} / ${b.toLocaleString("es-EC")}`;
@@ -267,7 +289,7 @@ function setDF(f){
   const LIM=500;
   $("detBody").innerHTML=r.slice(0,LIM).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${String(x.name??"").replace(/</g,"&lt;")}</td><td>${x.bodega}</td><td>${x.sucursal}</td><td>${x.unidad??""}</td><td class="n">${x.stock.toLocaleString("es-EC")}</td></tr>`).join("");
   $("detNote").textContent=(r.length>LIM?`Mostrando los primeros ${LIM} de ${nf(r.length)}. `:"")+
-    "Compara con SAP (MMBE/MB52): si falta algún almacén, esta web solo muestra los almacenes asociados al material en el portal y con estado ACTIVO.";
+    "Compara con SAP (MMBE/MB52): si falta algún almacén, esta web consulta los almacenes donde se detectó stock real (no los 496 del portal) y trae un almacén por consulta.";
   c.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 $("detClear").onclick=()=>setDF(null);
