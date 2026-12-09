@@ -285,10 +285,10 @@ const fmtP=(a,b)=>`Consultando stock… ${a.toLocaleString("es-EC")} / ${b.toLoc
 
 $("go").onclick=async()=>{
   const sel=$("fb").value; if(!sel||!ITEMS) return;
-  $("go").disabled=true; rows=[];
+  $("go").disabled=true; const prev=rows; /* se conservan los datos anteriores hasta que la nueva carga termine */
   try{ rows=await traerStock(sel,2,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog("");
     if(FALLAS.length){ const u=[...new Set(FALLAS)].join(", "); prog("ATENCIÓN: faltaron "+FALLAS.length+" lotes (almacenes: "+u+"). Los datos están INCOMPLETOS. Pulsa de nuevo «Cargar inventario completo».") } }
-  catch(e){prog("Error: "+e.message)}
+  catch(e){prog("Error: "+e.message); rows=prev}
   $("go").disabled=false; page=1; V=null; DF=null; $("det").style.display="none"; poblarFiltros(); if(rows.length&&corte)renderDash(); render();
 };
 
@@ -515,7 +515,7 @@ function datosComp(){
   return {a,b,out};
 }
 function renderComp(){
-  const d=datosComp(), body=$("cBody"), E=$("cEmpty");
+  const d=rows.length?datosComp():null, body=$("cBody"), E=$("cEmpty");
   if(!d){ body.innerHTML=""; E.style.display="block";
     E.textContent=!rows.length?"Primero carga el inventario completo en el Dashboard.":($("cA").value&&$("cA").value===$("cB").value?"Elige dos almacenes distintos.":"Elige el almacén A y el almacén B.");
     for(const i of ["p1","p2","p3","p4"]) $(i).textContent="–"; $("cCount").textContent=""; $("thA").textContent="A"; $("thB").textContent="B"; return }
