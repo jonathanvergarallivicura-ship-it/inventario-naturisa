@@ -60,6 +60,22 @@ nav.tabs button.on{background:#ffffff26;opacity:1}
 #det .scroll{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
 #det table th{cursor:default}
 .btn.line{background:#fff;border:1px solid var(--line);color:var(--ink)}
+#filtros{margin-bottom:16px;padding:12px 16px}
+#filtros .frow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.fld{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}
+.fld>input{padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:13px;color:var(--ink)}
+details.ms{position:relative}
+details.ms summary{list-style:none;cursor:pointer;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:150px;font-size:13px;color:var(--ink);display:flex;justify-content:space-between;gap:8px}
+details.ms summary::-webkit-details-marker{display:none}
+details.ms summary::after{content:"▾";color:var(--mut)}
+details.ms[open] summary{border-color:#257de0}
+details.ms .pn{position:absolute;z-index:15;top:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0002;width:270px;padding:8px}
+details.ms .pn input[type=search]{width:100%;margin-bottom:6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+details.ms .ol{max-height:260px;overflow:auto;margin-bottom:6px}
+details.ms .ol label{display:flex;gap:8px;align-items:center;padding:3px 2px;font-size:13px;color:var(--ink);cursor:pointer}
+details.ms .ol label:hover{background:#f4f6fa}
+details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
+.fsum{margin-top:10px;color:var(--mut);font-size:12px}
 </style>
 </head>
 <body>
@@ -78,6 +94,8 @@ nav.tabs button.on{background:#ffffff26;opacity:1}
 </header>
 <main>
   <div id="prog"></div>
+  <section class="chart" id="filtros"><div class="frow" id="frow"></div>
+    <div class="fsum" id="fsum">Carga el inventario para usar los filtros.</div></section>
   <div id="vDash">
     <div class="bar"><button class="btn pri" id="dgo">Cargar inventario completo</button>
       <span id="dinfo" style="color:var(--mut)">Consulta el stock de todas las bodegas (tarda unos minutos).</span></div>
@@ -105,8 +123,6 @@ nav.tabs button.on{background:#ffffff26;opacity:1}
   <div class="bar">
     <select id="fb"></select>
     <button class="btn pri" id="go">Consultar</button>
-    <input type="search" id="q" placeholder="Buscar por código SAP, código interno o descripción…">
-    <select id="fe"><option value="">Todo</option><option value="pos">Con stock</option></select>
   </div>
   <section class="kpis">
     <div class="kpi"><b id="k1">0</b><span>Materiales con stock</span></div>
@@ -249,7 +265,7 @@ $("go").onclick=async()=>{
   $("go").disabled=true; rows=[];
   try{ rows=await traerStock(sel,2,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog(""); }
   catch(e){prog("Error: "+e.message)}
-  $("go").disabled=false; page=1; render();
+  $("go").disabled=false; page=1; V=null; DF=null; $("det").style.display="none"; poblarFiltros(); if(rows.length&&corte)renderDash(); render();
 };
 
 /* ===== DASHBOARD ===== */
@@ -278,11 +294,11 @@ function aplicaDF(r){
   if(DF.t==="disp") return dispKey(n)===DF.v;
   return true;
 }
-function setDF(f){
+function setDF(f,quiet){
   DF=f; renderDash(); const c=$("det");
   if(!f){c.style.display="none";return}
   c.style.display="block";
-  const r=rows.filter(aplicaDF).sort((a,b)=>String(a.codeSap).localeCompare(b.codeSap)||String(a.bodega).localeCompare(b.bodega));
+  const r=vis().filter(aplicaDF).sort((a,b)=>String(a.codeSap).localeCompare(b.codeSap)||String(a.bodega).localeCompare(b.bodega));
   $("detChip").textContent=f.l||"Filtro";
   const tot=r.reduce((a,x)=>a+x.stock,0), un=new Set(r.map(x=>x.unidad));
   $("detTot").textContent=`${nf(r.length)} registros · ${new Set(r.map(x=>x.idItem)).size} materiales`+(un.size===1?` · ${nf(tot)} ${[...un][0]||""} en total`:"");
@@ -290,7 +306,7 @@ function setDF(f){
   $("detBody").innerHTML=r.slice(0,LIM).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${String(x.name??"").replace(/</g,"&lt;")}</td><td>${x.bodega}</td><td>${x.sucursal}</td><td>${x.unidad??""}</td><td class="n">${x.stock.toLocaleString("es-EC")}</td></tr>`).join("");
   $("detNote").textContent=(r.length>LIM?`Mostrando los primeros ${LIM} de ${nf(r.length)}. `:"")+
     "Compara con SAP (MMBE/MB52): si falta algún almacén, esta web consulta los almacenes donde se detectó stock real (no los 496 del portal) y trae un almacén por consulta.";
-  c.scrollIntoView({behavior:"smooth",block:"nearest"});
+  if(!quiet) c.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 $("detClear").onclick=()=>setDF(null);
 [["kd1",{t:"todos",v:"m",l:"Todos los materiales con stock"}],["kd2",{t:"todos",v:"b",l:"Todas las bodegas con stock"}],
@@ -300,14 +316,15 @@ const nf=v=>Math.round(v).toLocaleString("es-EC");
 function renderDash(){
   const set=(id,v)=>$(id).textContent=v;
   const mat=new Map(), bod=new Map(), bodU=new Map(), matU=new Map();
-  for(const r of rows){
+  const R=vis();
+  for(const r of R){
     (mat.get(r.idItem)||mat.set(r.idItem,new Set()).get(r.idItem)).add(r.bodega);
     (bod.get(r.bodega)||bod.set(r.bodega,new Set()).get(r.bodega)).add(r.idItem);
     bodU.set(r.bodega,(bodU.get(r.bodega)||0)+r.stock);
     const m=matU.get(r.idItem)||matU.set(r.idItem,{n:r.name,u:r.unidad,c:r.codeSap,v:0}).get(r.idItem); m.v+=r.stock;
   }
   DM=mat;
-  set("d1",nf(mat.size)); set("d2",bod.size); set("d3",nf(rows.length));
+  set("d1",nf(mat.size)); set("d2",bod.size); set("d3",nf(R.length));
   set("d4",nf([...mat.values()].filter(s=>s.size===1).length));
   [["kd1","m"],["kd2","b"],["kd3","r"],["kd4","1"]].forEach(([id,v])=>$(id).classList.toggle("sel",!!DF&&DF.v===v&&(DF.t==="todos"||DF.t==="unica")));
   bars("c1",[...bod].map(([l,s])=>({l,v:s.size,f:{t:"bodega",v:l,l:"Bodega "+l}})).sort((a,b)=>b.v-a.v).slice(0,15),nf);
@@ -320,7 +337,7 @@ function renderDash(){
 $("dgo").onclick=async()=>{
   if(!ITEMS){prog("Espera a que termine de cargar el catálogo.");return}
   $("dgo").disabled=true;
-  try{ rows=await traerStock("*",3,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog(""); DF=null; $("det").style.display="none"; renderDash(); page=1; render(); }
+  try{ rows=await traerStock("*",3,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog(""); DF=null; $("det").style.display="none"; V=null; poblarFiltros(); renderDash(); page=1; render(); }
   catch(e){prog("Error: "+e.message)}
   $("dgo").disabled=false;
 };
@@ -328,9 +345,93 @@ function vista(d){ $("vDash").style.display=d?"":"none"; $("vCons").style.displa
   $("tDash").classList.toggle("on",d); $("tCons").classList.toggle("on",!d); $("csv").style.display=d?"none":""; }
 $("tDash").onclick=()=>vista(true); $("tCons").onclick=()=>vista(false); vista(true);
 
+/* ===== FILTROS GLOBALES (Dashboard y Consulta) ===== */
+let V=null;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+/* Campamento y tipo de almacen se deducen del almacen: "NA03 NA Mat./Rep" -> campamento NA, tipo Mat./Rep */
+const TIPO_CANON={matrep:"Mat./Rep",depmedico:"Dep. Médico",transito:"Tránsito"}; /* unifica variantes de escritura */
+const metaAlm=r=>r._m||(r._m=(()=>{const b=String(r.bodega||""),code=b.split(" ")[0],p=b.slice(code.length).trim().split(" ");
+  const t=p.slice(1).join(" ")||"(sin tipo)";
+  return {camp:p[0]||code.slice(0,2),tipo:TIPO_CANON[norm(t).replace(/[^a-z0-9]/g,"")]||t}})());
+const FIELDS=[
+ {k:"emp",t:"Empresa",get:r=>r.sucursal||"(sin empresa)"},
+ {k:"camp",t:"Campamento",get:r=>metaAlm(r).camp},
+ {k:"bod",t:"Almacén",get:r=>r.bodega},
+ {k:"tipo",t:"Tipo de almacén",get:r=>metaAlm(r).tipo},
+ {k:"und",t:"Unidad",get:r=>r.unidad||"(sin unidad)"}];
+const FILT={emp:new Set(),camp:new Set(),bod:new Set(),tipo:new Set(),und:new Set(),codes:"",q:"",min:"",max:""};
+const OPTS={}, BUSCA={};
+function vis(){
+  if(V) return V;
+  const cs=FILT.codes.split(/[\s,;]+/).filter(Boolean), q=norm(FILT.q),
+        mn=FILT.min===""?null:Number(FILT.min), mx=FILT.max===""?null:Number(FILT.max);
+  return V=rows.filter(r=>{
+    for(const f of FIELDS) if(FILT[f.k].size&&!FILT[f.k].has(f.get(r))) return false;
+    if(cs.length&&!cs.some(c=>String(r.codeSap??"").startsWith(c))) return false;
+    if(q&&!norm(r.codeSap+" "+r.code+" "+r.name).includes(q)) return false;
+    if(mn!==null&&r.stock<mn) return false;
+    if(mx!==null&&r.stock>mx) return false;
+    return true});
+}
+function resumenFiltros(){
+  const act=FIELDS.filter(f=>FILT[f.k].size).length+(FILT.codes.trim()?1:0)+(FILT.q.trim()?1:0)+(FILT.min!==""||FILT.max!==""?1:0);
+  $("fsum").textContent=rows.length?`Mostrando ${nf(vis().length)} de ${nf(rows.length)} registros`+(act?` · ${act} filtro${act>1?"s":""} activo${act>1?"s":""}`:""):"Carga el inventario para usar los filtros.";
+}
+function aplicarFiltros(){
+  V=null; page=1;
+  if(rows.length&&corte){ if(DF) setDF(DF,true); else renderDash(); }
+  render(); resumenFiltros();
+}
+function pintarLista(k){
+  const d=document.querySelector(`details.ms[data-k="${k}"]`); if(!d) return;
+  const q=norm(BUSCA[k]||""), o=OPTS[k]||[];
+  d.querySelector(".ol").innerHTML=o.map((x,j)=>({x,j})).filter(({x})=>!q||norm(x.l).includes(q)).map(({x,j})=>
+    `<label><input type="checkbox" data-i="${j}"${FILT[k].has(x.l)?" checked":""}> ${esc(x.l)}<span class="c">${x.n}</span></label>`).join("")||'<div class="hint">Sin opciones</div>';
+  const n=FILT[k].size; d.querySelector(".st").textContent=n?`${n} seleccionado${n>1?"s":""}`:"Todos";
+}
+function poblarFiltros(){
+  for(const fl of FIELDS){
+    const m=new Map(); for(const r of rows){const v=fl.get(r); m.set(v,(m.get(v)||0)+1)}
+    OPTS[fl.k]=[...m].map(([l,n])=>({l,n})).sort((a,b)=>String(a.l).localeCompare(b.l,"es",{numeric:true}));
+    for(const s of [...FILT[fl.k]]) if(!m.has(s)) FILT[fl.k].delete(s);
+    pintarLista(fl.k);
+  }
+  resumenFiltros();
+}
+function limpiarTodo(){
+  for(const f of FIELDS) FILT[f.k].clear();
+  FILT.codes=FILT.q=FILT.min=FILT.max=""; for(const k of Object.keys(BUSCA)) BUSCA[k]="";
+  const f=$("frow"); f.querySelector("#fcodes").value=f.querySelector("#fq").value=f.querySelector("#fmin").value=f.querySelector("#fmax").value="";
+  f.querySelectorAll("details.ms input[data-b]").forEach(i=>i.value="");
+  for(const fl of FIELDS) pintarLista(fl.k);
+  aplicarFiltros();
+}
+function construirFiltros(){
+  const f=$("frow");
+  f.innerHTML=FIELDS.map(x=>`<div class="fld"><label>${x.t}</label><details class="ms" data-k="${x.k}"><summary><span class="st">Todos</span></summary><div class="pn"><input type="search" placeholder="Buscar…" data-b="${x.k}"><div class="ol"></div><button class="btn line" data-clr="${x.k}" type="button">Limpiar</button></div></details></div>`).join("")+
+   `<div class="fld"><label>Códigos SAP (varios, o prefijo)</label><input id="fcodes" placeholder="13000240, 13000239, 1300…" style="min-width:230px"></div>
+    <div class="fld"><label>Buscar texto</label><input id="fq" type="search" placeholder="Descripción o código…" style="min-width:200px"></div>
+    <div class="fld"><label>Stock mín.</label><input id="fmin" type="number" min="0" style="width:90px"></div>
+    <div class="fld"><label>Stock máx.</label><input id="fmax" type="number" min="0" style="width:90px"></div>
+    <button class="btn line" id="fclr" type="button">Limpiar filtros</button>`;
+  let t; const deb=()=>{clearTimeout(t);t=setTimeout(aplicarFiltros,250)};
+  f.addEventListener("change",e=>{const c=e.target; if(c.dataset.i===undefined) return;
+    const k=c.closest("details").dataset.k, v=OPTS[k][+c.dataset.i].l;
+    if(c.checked) FILT[k].add(v); else FILT[k].delete(v);
+    const n=FILT[k].size; c.closest("details").querySelector(".st").textContent=n?`${n} seleccionado${n>1?"s":""}`:"Todos";
+    aplicarFiltros()});
+  f.addEventListener("input",e=>{const x=e.target;
+    if(x.dataset.b){BUSCA[x.dataset.b]=x.value;pintarLista(x.dataset.b)}
+    else if(x.id==="fcodes"){FILT.codes=x.value;deb()} else if(x.id==="fq"){FILT.q=x.value;deb()}
+    else if(x.id==="fmin"){FILT.min=x.value;deb()} else if(x.id==="fmax"){FILT.max=x.value;deb()}});
+  f.addEventListener("click",e=>{const c=e.target.dataset.clr;
+    if(c){FILT[c].clear();pintarLista(c);aplicarFiltros()}
+    if(e.target.id==="fclr") limpiarTodo()});
+  document.addEventListener("click",e=>{document.querySelectorAll("details.ms[open]").forEach(d=>{if(!d.contains(e.target))d.open=false})});
+}
+
 function filtered(){
-  const q=norm($("q").value),e=$("fe").value;
-  const r=rows.filter(x=>(!q||norm(x.codeSap+" "+x.code+" "+x.name).includes(q))&&(!e||x.stock>0));
+  const r=vis().slice();
   r.sort((a,b)=>{const A=a[sortK],B=b[sortK];
     return (typeof A==="number"&&typeof B==="number"?A-B:String(A??"").localeCompare(String(B??""),"es",{numeric:true}))*sortD});
   return r}
@@ -349,9 +450,9 @@ function render(){
 function csv(){const r=filtered(),h=["codeSap","code","name","unidad","sucursal","bodega","stock"],q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const t="\ufeff"+[h.join(",")].concat(r.map(x=>h.map(k=>q(x[k])).join(","))).join("\r\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download="existencias.csv";a.click()}
-$("q").oninput=()=>{page=1;render()};$("fe").onchange=()=>{page=1;render()};
 $("head").onclick=e=>{const k=e.target.dataset.k;if(!k)return;sortD=sortK===k?-sortD:1;sortK=k;render()};
 $("prev").onclick=()=>{page--;render()};$("next").onclick=()=>{page++;render()};$("csv").onclick=csv;
+construirFiltros();
 render();
 if(tok()) start();
 </script>
