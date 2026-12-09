@@ -37,6 +37,20 @@ th.on::after{content:" ▲"}th.on.d::after{content:" ▼"}
 .foot button{padding:5px 10px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}
 #prog{display:none;background:#e8f1fb;border:1px solid #b9d4f0;color:#0b3d6b;padding:10px 14px;border-radius:8px;margin-bottom:12px}
 .empty{padding:40px;text-align:center;color:var(--mut)}
+nav.tabs{display:flex;gap:4px}
+nav.tabs button{background:transparent;color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:600;opacity:.8}
+nav.tabs button.on{background:#ffffff26;opacity:1}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;margin-top:4px}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.chart h3{margin:0;font-size:15px}.chart p{margin:2px 0 12px;color:var(--mut);font-size:12px}
+.hb{display:grid;grid-template-columns:minmax(120px,38%) 1fr 64px;align-items:center;gap:10px;padding:3px 0;font-size:13px}
+.hb .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .tr{height:14px;position:relative}
+.hb .fl{position:absolute;left:0;top:0;bottom:0;background:#257de0;border-radius:0 4px 4px 0;min-width:2px}
+.hb:hover .fl{background:#1b64be}.hb:hover{background:#f4f6fa}
+.hb .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+#tip{position:fixed;display:none;background:#191919;color:#fff;padding:6px 10px;border-radius:6px;font-size:12px;pointer-events:none;z-index:20;max-width:320px}
+.hint{color:var(--mut);font-size:12px;margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -48,12 +62,31 @@ th.on::after{content:" ▲"}th.on.d::after{content:" ▼"}
 </form></div>
 
 <header>
-  <h1>Existencias por bodega <small id="who" style="font-weight:400;opacity:.85"></small></h1>
+  <h1>Inventario <small id="who" style="font-weight:400;opacity:.85"></small></h1>
+  <nav class="tabs"><button id="tDash" class="on">Dashboard</button><button id="tCons">Consulta por bodega</button></nav>
   <button class="btn" id="csv">Exportar CSV</button>
   <button class="btn sec" id="out">Cerrar sesión</button>
 </header>
 <main>
   <div id="prog"></div>
+  <div id="vDash">
+    <div class="bar"><button class="btn pri" id="dgo">Cargar inventario completo</button>
+      <span id="dinfo" style="color:var(--mut)">Consulta el stock de todas las bodegas (tarda unos minutos).</span></div>
+    <section class="kpis">
+      <div class="kpi"><b id="d1">–</b><span>Materiales con stock</span></div>
+      <div class="kpi"><b id="d2">–</b><span>Bodegas con stock</span></div>
+      <div class="kpi"><b id="d3">–</b><span>Registros material × bodega</span></div>
+      <div class="kpi"><b id="d4">–</b><span>Materiales en una sola bodega</span></div>
+    </section>
+    <div class="grid2">
+      <div class="chart"><h3>Materiales con stock por bodega</h3><p>Cantidad de materiales distintos con existencias &gt; 0. Top 15.</p><div id="c1"></div></div>
+      <div class="chart"><h3>Materiales con mayor stock</h3><p>Unidades sumadas de todas las bodegas, en la unidad propia de cada material. Top 15.</p><div id="c2"></div></div>
+      <div class="chart"><h3>Dispersión de materiales</h3><p>En cuántas bodegas distintas hay stock de cada material.</p><div id="c3"></div></div>
+      <div class="chart"><h3>Stock total por bodega</h3><p>Suma de unidades por bodega. Mezcla unidades de medida distintas: úsalo como referencia de volumen, no de valor. Top 15.</p><div id="c4"></div></div>
+    </div>
+    <p class="hint">Sin valorización: tu perfil no recibe costos del gateway. Las cantidades no se pueden sumar entre unidades distintas (und, kg, lt…).</p>
+  </div>
+  <div id="vCons" style="display:none">
   <div class="bar">
     <select id="fb"></select>
     <button class="btn pri" id="go">Consultar</button>
@@ -69,7 +102,9 @@ th.on::after{content:" ▲"}th.on.d::after{content:" ▼"}
   <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table>
   <div id="empty" class="empty">Elige una bodega y pulsa «Consultar».</div></div>
   <div class="foot"><span id="count"></span><span><button id="prev">‹</button> <span id="pg"></span> <button id="next">›</button></span></div>
+  </div>
 </main>
+<div id="tip"></div>
 <script>
 /* CONFIG: pon aqui la URL de TU Worker. El destino queda fijo; no se acepta por la URL. */
 const WORKER = "https://inventario-naturisa.jonathan-vergarallivicura.workers.dev";
@@ -141,9 +176,8 @@ async function cargarCatalogo(){
   setTimeout(()=>prog(""),3000);
 }
 
-$("go").onclick=async()=>{
-  const sel=$("fb").value; if(!sel||!ITEMS) return;
-  $("go").disabled=true; rows=[];
+/* Arma los pares material x bodega (sel = id de bodega o "*" para todas) */
+function armarPares(sel){
   const pares=[],meta=[];
   for(const it of ITEMS){const vistos=new Map();
     for(const x of it.subsidiaryWarehouses||[]){
@@ -151,20 +185,77 @@ $("go").onclick=async()=>{
       if(!vistos.has(x.warehouseId))vistos.set(x.warehouseId,{x,subs:[]}); vistos.get(x.warehouseId).subs.push(x.subsidiaryName)}
     for(const[wid,v]of vistos){pares.push({itemId:it.idItem,warehouseId:wid,warehouseCode:v.x.warehouseCode});
       meta.push({it,x:v.x,subs:[...new Set(v.subs)].filter(Boolean).sort()})}}
-  try{
-    for(let i=0;i<pares.length;i+=LOTE){
-      prog(`Consultando stock… ${Math.min(i+LOTE,pares.length).toLocaleString("es-EC")} / ${pares.length.toLocaleString("es-EC")}`);
-      const lote=pares.slice(i,i+LOTE), res=(await api("/item/stock",{method:"POST",body:lote})).data;
+  return {pares,meta};
+}
+/* Consulta el stock por lotes (conc = lotes en paralelo). La respuesta se empareja por POSICION. */
+async function traerStock(sel,conc,onProg){
+  const {pares,meta}=armarPares(sel), out=[]; let hechos=0, sig=0;
+  const lotes=Math.ceil(pares.length/LOTE);
+  async function worker(){
+    while(sig<lotes){const k=sig++, i=k*LOTE, lote=pares.slice(i,i+LOTE);
+      const res=(await api("/item/stock",{method:"POST",body:lote})).data;
       if(res.length!==lote.length) throw new Error("La respuesta no coincide con la consulta");
       res.forEach((r,j)=>{ if(r.itemId!==lote[j].itemId) throw new Error("Orden de respuesta inesperado");
         const q=Number(r.quantity)||0; if(!q) return; const {it,x,subs}=meta[i+j];
-        rows.push({codeSap:it.codeSap,code:it.code,name:it.name,unidad:it.baseUnitMsrAb,sucursal:subs.join(", "),
+        out.push({idItem:it.idItem,codeSap:it.codeSap,code:it.code,name:it.name,unidad:it.baseUnitMsrAb,sucursal:subs.join(", "),
           bodega:`${x.warehouseCode} ${x.warehouseName||""}`.trim(),stock:q})});
+      hechos+=lote.length; onProg(hechos,pares.length);
     }
-    corte=new Date(); prog("");
-  }catch(e){prog("Error: "+e.message)}
+  }
+  await Promise.all(Array.from({length:Math.min(conc,lotes)},worker));
+  return out;
+}
+const fmtP=(a,b)=>`Consultando stock… ${a.toLocaleString("es-EC")} / ${b.toLocaleString("es-EC")}`;
+
+$("go").onclick=async()=>{
+  const sel=$("fb").value; if(!sel||!ITEMS) return;
+  $("go").disabled=true; rows=[];
+  try{ rows=await traerStock(sel,2,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog(""); }
+  catch(e){prog("Error: "+e.message)}
   $("go").disabled=false; page=1; render();
 };
+
+/* ===== DASHBOARD ===== */
+const tip=$("tip");
+function showTip(e,t){tip.textContent=t;tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-340)+"px";tip.style.top=(e.clientY+14)+"px"}
+function hideTip(){tip.style.display="none"}
+function bars(id,data,fmt){ // data: [{l,v,t}] ya ordenado desc
+  const el=$(id); if(!data.length){el.innerHTML='<div class="empty" style="padding:16px">Sin datos</div>';return}
+  const mx=Math.max(...data.map(d=>d.v))||1;
+  el.innerHTML=data.map((d,i)=>`<div class="hb" data-i="${i}"><span class="lb">${String(d.l).replace(/</g,"&lt;")}</span>
+    <span class="tr"><span class="fl" style="width:${(d.v/mx*100).toFixed(1)}%"></span></span><span class="v">${fmt(d.v)}</span></div>`).join("");
+  el.onmousemove=e=>{const r=e.target.closest(".hb"); if(!r)return hideTip(); const d=data[+r.dataset.i]; showTip(e,d.t||`${d.l}: ${fmt(d.v)}`)};
+  el.onmouseleave=hideTip;
+}
+const nf=v=>Math.round(v).toLocaleString("es-EC");
+function renderDash(){
+  const set=(id,v)=>$(id).textContent=v;
+  const mat=new Map(), bod=new Map(), bodU=new Map(), matU=new Map();
+  for(const r of rows){
+    (mat.get(r.idItem)||mat.set(r.idItem,new Set()).get(r.idItem)).add(r.bodega);
+    (bod.get(r.bodega)||bod.set(r.bodega,new Set()).get(r.bodega)).add(r.idItem);
+    bodU.set(r.bodega,(bodU.get(r.bodega)||0)+r.stock);
+    const m=matU.get(r.idItem)||matU.set(r.idItem,{n:r.name,u:r.unidad,c:r.codeSap,v:0}).get(r.idItem); m.v+=r.stock;
+  }
+  set("d1",nf(mat.size)); set("d2",bod.size); set("d3",nf(rows.length));
+  set("d4",nf([...mat.values()].filter(s=>s.size===1).length));
+  bars("c1",[...bod].map(([l,s])=>({l,v:s.size})).sort((a,b)=>b.v-a.v).slice(0,15),nf);
+  bars("c2",[...matU.values()].sort((a,b)=>b.v-a.v).slice(0,15).map(m=>({l:`${m.c} · ${m.n}`,v:m.v,t:`${m.c} · ${m.n}: ${nf(m.v)} ${m.u||""}`})),nf);
+  const disp=new Map(); for(const s of mat.values()){const k=s.size>=6?"6 o más":String(s.size); disp.set(k,(disp.get(k)||0)+1)}
+  bars("c3",["1","2","3","4","5","6 o más"].filter(k=>disp.has(k)).map(k=>({l:k+(k==="1"?" bodega":" bodegas"),v:disp.get(k),t:`${nf(disp.get(k))} materiales con stock en ${k} bodega(s)`})),nf);
+  bars("c4",[...bodU].map(([l,v])=>({l,v})).sort((a,b)=>b.v-a.v).slice(0,15),nf);
+  $("dinfo").textContent="Corte: "+corte.toLocaleString("es-EC");
+}
+$("dgo").onclick=async()=>{
+  if(!ITEMS){prog("Espera a que termine de cargar el catálogo.");return}
+  $("dgo").disabled=true;
+  try{ rows=await traerStock("*",3,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog(""); renderDash(); page=1; render(); }
+  catch(e){prog("Error: "+e.message)}
+  $("dgo").disabled=false;
+};
+function vista(d){ $("vDash").style.display=d?"":"none"; $("vCons").style.display=d?"none":"";
+  $("tDash").classList.toggle("on",d); $("tCons").classList.toggle("on",!d); $("csv").style.display=d?"none":""; }
+$("tDash").onclick=()=>vista(true); $("tCons").onclick=()=>vista(false); vista(true);
 
 function filtered(){
   const q=norm($("q").value),e=$("fe").value;
