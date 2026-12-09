@@ -76,6 +76,9 @@ details.ms .ol label{display:flex;gap:8px;align-items:center;padding:3px 2px;fon
 details.ms .ol label:hover{background:#f4f6fa}
 details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
 .fsum{margin-top:10px;color:var(--mut);font-size:12px}
+.fld select{padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:13px;color:var(--ink);min-width:170px}
+.dif-p{color:#1a7f4b;font-weight:600}.dif-n{color:#b42318;font-weight:600}
+.only{color:var(--mut);font-style:italic}
 </style>
 </head>
 <body>
@@ -88,7 +91,8 @@ details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
 
 <header>
   <h1>Inventario <small id="who" style="font-weight:400;opacity:.85"></small></h1>
-  <nav class="tabs"><button id="tDash" class="on">Dashboard</button><button id="tCons">Consulta por bodega</button></nav>
+  <nav class="tabs"><button id="tDash" class="on">Dashboard</button><button id="tCons">Consulta por bodega</button><button id="tComp">Comparar almacenes</button></nav>
+  <button class="btn" id="xls">Exportar Excel</button>
   <button class="btn" id="csv">Exportar CSV</button>
   <button class="btn sec" id="out">Cerrar sesión</button>
 </header>
@@ -118,6 +122,21 @@ details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
       <p class="hint" id="detNote"></p>
     </div>
     <p class="hint">Sin valorización: tu perfil no recibe costos del gateway. Las cantidades no se pueden sumar entre unidades distintas (und, kg, lt…).</p>
+  </div>
+  <div id="vComp" style="display:none">
+    <div class="bar"><select id="cA"></select><span style="color:var(--mut)">contra</span><select id="cB"></select>
+      <select id="cM"><option value="all">Todos los materiales</option><option value="dif">Solo con diferencia</option>
+        <option value="a">Solo en el almacén A</option><option value="b">Solo en el almacén B</option><option value="ambos">En ambos</option></select>
+      <span style="color:var(--mut);font-size:12px">Respeta los demás filtros de arriba (el filtro de almacén no aplica aquí).</span></div>
+    <section class="kpis">
+      <div class="kpi"><b id="p1">–</b><span>Materiales en A</span></div>
+      <div class="kpi"><b id="p2">–</b><span>Materiales en B</span></div>
+      <div class="kpi"><b id="p3">–</b><span>En ambos almacenes</span></div>
+      <div class="kpi"><b id="p4">–</b><span>Con cantidades distintas</span></div>
+    </section>
+    <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Und.</th><th class="n" id="thA">A</th><th class="n" id="thB">B</th><th class="n">Diferencia (A − B)</th></tr></thead><tbody id="cBody"></tbody></table>
+    <div id="cEmpty" class="empty">Primero carga el inventario completo en el Dashboard.</div></div>
+    <div class="foot"><span id="cCount"></span></div>
   </div>
   <div id="vCons" style="display:none">
   <div class="bar">
@@ -341,9 +360,12 @@ $("dgo").onclick=async()=>{
   catch(e){prog("Error: "+e.message)}
   $("dgo").disabled=false;
 };
-function vista(d){ $("vDash").style.display=d?"":"none"; $("vCons").style.display=d?"none":"";
-  $("tDash").classList.toggle("on",d); $("tCons").classList.toggle("on",!d); $("csv").style.display=d?"none":""; }
-$("tDash").onclick=()=>vista(true); $("tCons").onclick=()=>vista(false); vista(true);
+function vista(n){
+  for(const [k,id,t] of [["dash","vDash","tDash"],["cons","vCons","tCons"],["comp","vComp","tComp"]]){
+    $(id).style.display=k===n?"":"none"; $(t).classList.toggle("on",k===n)}
+  $("csv").style.display=n==="cons"?"":"none"; if(n==="comp") renderComp();
+}
+$("tDash").onclick=()=>vista("dash"); $("tCons").onclick=()=>vista("cons"); $("tComp").onclick=()=>vista("comp"); vista("dash");
 
 /* ===== FILTROS GLOBALES (Dashboard y Consulta) ===== */
 let V=null;
@@ -361,18 +383,18 @@ const FIELDS=[
  {k:"und",t:"Unidad",get:r=>r.unidad||"(sin unidad)"}];
 const FILT={emp:new Set(),camp:new Set(),bod:new Set(),tipo:new Set(),und:new Set(),codes:"",q:"",min:"",max:""};
 const OPTS={}, BUSCA={};
-function vis(){
-  if(V) return V;
+function calc(skip){ /* skip = filtro que se ignora (la comparacion ignora el de almacen) */
   const cs=FILT.codes.split(/[\s,;]+/).filter(Boolean), q=norm(FILT.q),
         mn=FILT.min===""?null:Number(FILT.min), mx=FILT.max===""?null:Number(FILT.max);
-  return V=rows.filter(r=>{
-    for(const f of FIELDS) if(FILT[f.k].size&&!FILT[f.k].has(f.get(r))) return false;
+  return rows.filter(r=>{
+    for(const f of FIELDS) if(f.k!==skip&&FILT[f.k].size&&!FILT[f.k].has(f.get(r))) return false;
     if(cs.length&&!cs.some(c=>String(r.codeSap??"").startsWith(c))) return false;
     if(q&&!norm(r.codeSap+" "+r.code+" "+r.name).includes(q)) return false;
     if(mn!==null&&r.stock<mn) return false;
     if(mx!==null&&r.stock>mx) return false;
     return true});
 }
+function vis(){ return V||(V=calc(null)); }
 function resumenFiltros(){
   const act=FIELDS.filter(f=>FILT[f.k].size).length+(FILT.codes.trim()?1:0)+(FILT.q.trim()?1:0)+(FILT.min!==""||FILT.max!==""?1:0);
   $("fsum").textContent=rows.length?`Mostrando ${nf(vis().length)} de ${nf(rows.length)} registros`+(act?` · ${act} filtro${act>1?"s":""} activo${act>1?"s":""}`:""):"Carga el inventario para usar los filtros.";
@@ -380,7 +402,7 @@ function resumenFiltros(){
 function aplicarFiltros(){
   V=null; page=1;
   if(rows.length&&corte){ if(DF) setDF(DF,true); else renderDash(); }
-  render(); resumenFiltros();
+  render(); resumenFiltros(); renderComp();
 }
 function pintarLista(k){
   const d=document.querySelector(`details.ms[data-k="${k}"]`); if(!d) return;
@@ -396,7 +418,7 @@ function poblarFiltros(){
     for(const s of [...FILT[fl.k]]) if(!m.has(s)) FILT[fl.k].delete(s);
     pintarLista(fl.k);
   }
-  resumenFiltros();
+  resumenFiltros(); poblarComp();
 }
 function limpiarTodo(){
   for(const f of FIELDS) FILT[f.k].clear();
@@ -413,7 +435,11 @@ function construirFiltros(){
     <div class="fld"><label>Buscar texto</label><input id="fq" type="search" placeholder="Descripción o código…" style="min-width:200px"></div>
     <div class="fld"><label>Stock mín.</label><input id="fmin" type="number" min="0" style="width:90px"></div>
     <div class="fld"><label>Stock máx.</label><input id="fmax" type="number" min="0" style="width:90px"></div>
-    <button class="btn line" id="fclr" type="button">Limpiar filtros</button>`;
+    <button class="btn line" id="fclr" type="button">Limpiar filtros</button>
+    <div class="fld"><label>Filtros guardados</label><select id="fsv"><option value="">— elegir —</option></select></div>
+    <button class="btn line" id="fsave" type="button">Guardar filtro actual</button>
+    <button class="btn line" id="fdel" type="button">Eliminar guardado</button>`;
+  pintarGuardados();
   let t; const deb=()=>{clearTimeout(t);t=setTimeout(aplicarFiltros,250)};
   f.addEventListener("change",e=>{const c=e.target; if(c.dataset.i===undefined) return;
     const k=c.closest("details").dataset.k, v=OPTS[k][+c.dataset.i].l;
@@ -426,9 +452,134 @@ function construirFiltros(){
     else if(x.id==="fmin"){FILT.min=x.value;deb()} else if(x.id==="fmax"){FILT.max=x.value;deb()}});
   f.addEventListener("click",e=>{const c=e.target.dataset.clr;
     if(c){FILT[c].clear();pintarLista(c);aplicarFiltros()}
-    if(e.target.id==="fclr") limpiarTodo()});
+    if(e.target.id==="fclr") limpiarTodo();
+    if(e.target.id==="fsave") guardarFiltro();
+    if(e.target.id==="fdel") eliminarGuardado()});
+  f.addEventListener("change",e=>{ if(e.target.id==="fsv"&&e.target.value) aplicarGuardado(e.target.value) });
   document.addEventListener("click",e=>{document.querySelectorAll("details.ms[open]").forEach(d=>{if(!d.contains(e.target))d.open=false})});
 }
+
+/* ===== FILTROS GUARDADOS (localStorage: solo selecciones, nunca datos ni credenciales) ===== */
+const LS_F="nat_filtros_v1";
+const leerGuardados=()=>{try{return JSON.parse(localStorage.getItem(LS_F)||"{}")}catch{return {}}};
+function pintarGuardados(sel){
+  const g=leerGuardados(), el=document.getElementById("fsv"); if(!el) return;
+  el.innerHTML='<option value="">— elegir —</option>'+Object.keys(g).sort().map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  el.value=sel&&g[sel]?sel:"";
+}
+function guardarFiltro(){
+  const nombre=(prompt("Nombre para este filtro (por ejemplo: Repuestos Naturisa):")||"").trim(); if(!nombre) return;
+  const g=leerGuardados();
+  if(g[nombre]&&!confirm(`Ya existe «${nombre}». ¿Reemplazarlo?`)) return;
+  const o={codes:FILT.codes,q:FILT.q,min:FILT.min,max:FILT.max}; for(const f of FIELDS) o[f.k]=[...FILT[f.k]];
+  g[nombre]=o; localStorage.setItem(LS_F,JSON.stringify(g)); pintarGuardados(nombre);
+  prog(`Filtro «${nombre}» guardado en este navegador.`); setTimeout(()=>prog(""),3000);
+}
+function aplicarGuardado(nombre){
+  const o=leerGuardados()[nombre]; if(!o) return; let perdidos=0;
+  for(const f of FIELDS){ FILT[f.k].clear(); const ok=new Set((OPTS[f.k]||[]).map(x=>x.l));
+    for(const v of o[f.k]||[]){ if(!rows.length||ok.has(v)) FILT[f.k].add(v); else perdidos++ } }
+  FILT.codes=o.codes||""; FILT.q=o.q||""; FILT.min=o.min??""; FILT.max=o.max??"";
+  const fr=$("frow"); fr.querySelector("#fcodes").value=FILT.codes; fr.querySelector("#fq").value=FILT.q;
+  fr.querySelector("#fmin").value=FILT.min; fr.querySelector("#fmax").value=FILT.max;
+  for(const f of FIELDS) pintarLista(f.k);
+  aplicarFiltros();
+  if(perdidos){prog(`Se omitieron ${perdidos} valor(es) del filtro que no existen en el inventario cargado.`);setTimeout(()=>prog(""),5000)}
+}
+function eliminarGuardado(){
+  const n=document.getElementById("fsv").value; if(!n){prog("Elige primero un filtro guardado.");setTimeout(()=>prog(""),2500);return}
+  if(!confirm(`¿Eliminar el filtro guardado «${n}»?`)) return;
+  const g=leerGuardados(); delete g[n]; localStorage.setItem(LS_F,JSON.stringify(g)); pintarGuardados();
+}
+
+/* ===== COMPARAR DOS ALMACENES ===== */
+function poblarComp(){
+  for(const id of ["cA","cB"]){const el=$(id), cur=el.value;
+    el.innerHTML='<option value="">'+(id==="cA"?"Almacén A…":"Almacén B…")+'</option>'+(OPTS.bod||[]).map(x=>`<option value="${esc(x.l)}">${esc(x.l)}</option>`).join("");
+    el.value=(OPTS.bod||[]).some(x=>x.l===cur)?cur:"";}
+}
+function datosComp(){
+  const a=$("cA").value,b=$("cB").value; if(!a||!b||a===b) return null;
+  const mA=new Map(),mB=new Map(),inf=new Map();
+  for(const r of calc("bod")){
+    if(r.bodega===a){mA.set(r.idItem,(mA.get(r.idItem)||0)+r.stock);inf.set(r.idItem,r)}
+    else if(r.bodega===b){mB.set(r.idItem,(mB.get(r.idItem)||0)+r.stock);if(!inf.has(r.idItem))inf.set(r.idItem,r)}}
+  const out=[]; for(const [id,r] of inf){const x=mA.get(id)||0,y=mB.get(id)||0;
+    out.push({idItem:id,codeSap:r.codeSap,name:r.name,unidad:r.unidad,a:x,b:y,enA:mA.has(id),enB:mB.has(id),dif:x-y})}
+  out.sort((p,q)=>Math.abs(q.dif)-Math.abs(p.dif)||String(p.codeSap).localeCompare(q.codeSap));
+  return {a,b,out};
+}
+function renderComp(){
+  const d=datosComp(), body=$("cBody"), E=$("cEmpty");
+  if(!d){ body.innerHTML=""; E.style.display="block";
+    E.textContent=!rows.length?"Primero carga el inventario completo en el Dashboard.":($("cA").value&&$("cA").value===$("cB").value?"Elige dos almacenes distintos.":"Elige el almacén A y el almacén B.");
+    for(const i of ["p1","p2","p3","p4"]) $(i).textContent="–"; $("cCount").textContent=""; $("thA").textContent="A"; $("thB").textContent="B"; return }
+  const m=$("cM").value;
+  const lista=d.out.filter(x=>m==="all"||(m==="dif"&&x.dif!==0)||(m==="a"&&x.enA&&!x.enB)||(m==="b"&&x.enB&&!x.enA)||(m==="ambos"&&x.enA&&x.enB));
+  $("thA").textContent=d.a; $("thB").textContent=d.b;
+  $("p1").textContent=nf(d.out.filter(x=>x.enA).length); $("p2").textContent=nf(d.out.filter(x=>x.enB).length);
+  $("p3").textContent=nf(d.out.filter(x=>x.enA&&x.enB).length); $("p4").textContent=nf(d.out.filter(x=>x.dif!==0).length);
+  const LIM=500, fm=v=>v.toLocaleString("es-EC");
+  body.innerHTML=lista.slice(0,LIM).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${esc(x.name??"")}</td><td>${x.unidad??""}</td>
+    <td class="n">${x.enA?fm(x.a):'<span class="only">—</span>'}</td><td class="n">${x.enB?fm(x.b):'<span class="only">—</span>'}</td>
+    <td class="n ${x.dif>0?"dif-p":x.dif<0?"dif-n":""}">${x.dif>0?"+":""}${fm(x.dif)}</td></tr>`).join("");
+  E.style.display=lista.length?"none":"block"; if(!lista.length) E.textContent="Sin materiales para este criterio.";
+  $("cCount").textContent=`${nf(lista.length)} materiales`+(lista.length>LIM?` · mostrando los primeros ${LIM} (el Excel trae todos)`:"");
+}
+$("cA").onchange=$("cB").onchange=$("cM").onchange=renderComp;
+
+/* ===== EXPORTAR EXCEL (SheetJS 0.18.5 desde cdnjs con verificacion de integridad SRI) ===== */
+function cargarXLSX(){
+  if(window.XLSX) return Promise.resolve();
+  return new Promise((ok,ko)=>{const s=document.createElement("script");
+    s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw"; s.crossOrigin="anonymous";
+    s.onload=ok; s.onerror=()=>ko(new Error("No se pudo cargar la librería de Excel (¿sin internet o bloqueada?)"));
+    document.head.appendChild(s)});
+}
+function descFiltros(){
+  const l=[]; for(const f of FIELDS) if(FILT[f.k].size) l.push([f.t,[...FILT[f.k]].join(" | ")]);
+  if(FILT.codes.trim()) l.push(["Códigos SAP",FILT.codes.trim()]); if(FILT.q.trim()) l.push(["Texto",FILT.q.trim()]);
+  if(FILT.min!=="") l.push(["Stock mínimo",FILT.min]); if(FILT.max!=="") l.push(["Stock máximo",FILT.max]);
+  return l;
+}
+async function exportarExcel(){
+  if(!rows.length){prog("Primero carga el inventario (Dashboard o Consulta).");setTimeout(()=>prog(""),3000);return}
+  prog("Preparando Excel…");
+  try{ await cargarXLSX(); }catch(e){prog(e.message);return}
+  const R=vis(), wb=XLSX.utils.book_new(), cols=a=>a.map(w=>({wch:w}));
+  /* 1. Inventario filtrado */
+  const inv=R.map(r=>{const m=metaAlm(r);return {"Cód. SAP":r.codeSap,"Cód. interno":r.code,"Descripción":r.name,"Unidad":r.unidad,
+    "Empresa":r.sucursal,"Campamento":m.camp,"Tipo de almacén":m.tipo,"Almacén":r.bodega,"Stock":r.stock}});
+  let ws=XLSX.utils.json_to_sheet(inv); ws["!cols"]=cols([12,22,48,8,14,12,16,26,10]); ws["!autofilter"]={ref:ws["!ref"]}; XLSX.utils.book_append_sheet(wb,ws,"Inventario");
+  /* 2. Resumen por almacen */
+  const pa=new Map(); for(const r of R){const m=metaAlm(r),x=pa.get(r.bodega)||pa.set(r.bodega,{e:r.sucursal,c:m.camp,t:m.tipo,mat:new Set(),u:0}).get(r.bodega); x.mat.add(r.idItem); x.u+=r.stock}
+  ws=XLSX.utils.json_to_sheet([...pa].sort((a,b)=>b[1].mat.size-a[1].mat.size).map(([b,x])=>({"Almacén":b,"Empresa":x.e,"Campamento":x.c,"Tipo de almacén":x.t,
+    "Materiales con stock":x.mat.size,"Unidades (suma; mezcla unidades de medida)":x.u})));
+  ws["!cols"]=cols([28,14,12,16,20,36]); XLSX.utils.book_append_sheet(wb,ws,"Por almacén");
+  /* 3. Matriz material x almacen */
+  const bods=[...new Set(R.map(r=>r.bodega))].sort(), idx=new Map(bods.map((b,i)=>[b,i])), mat=new Map();
+  for(const r of R){const x=mat.get(r.idItem)||mat.set(r.idItem,{c:r.codeSap,n:r.name,u:r.unidad,v:new Array(bods.length).fill(0)}).get(r.idItem); x.v[idx.get(r.bodega)]+=r.stock}
+  const aoa=[["Cód. SAP","Descripción","Unidad",...bods,"Total"]];
+  for(const x of [...mat.values()].sort((a,b)=>String(a.c).localeCompare(b.c))) aoa.push([x.c,x.n,x.u,...x.v.map(v=>v||""),x.v.reduce((a,b)=>a+b,0)]);
+  ws=XLSX.utils.aoa_to_sheet(aoa); ws["!cols"]=cols([12,48,8,...bods.map(()=>14),10]); ws["!freeze"]={xSplit:3,ySplit:1}; XLSX.utils.book_append_sheet(wb,ws,"Matriz material x almacén");
+  /* 4. Comparacion (si hay dos almacenes elegidos) */
+  const cmp=datosComp();
+  if(cmp){ ws=XLSX.utils.json_to_sheet(cmp.out.map(x=>({"Cód. SAP":x.codeSap,"Descripción":x.name,"Unidad":x.unidad,
+      ["A: "+cmp.a]:x.enA?x.a:"",["B: "+cmp.b]:x.enB?x.b:"","Diferencia (A − B)":x.dif,"Situación":x.enA&&x.enB?"En ambos":x.enA?"Solo en A":"Solo en B"})));
+    ws["!cols"]=cols([12,48,8,26,26,16,12]); XLSX.utils.book_append_sheet(wb,ws,"Comparación"); }
+  /* 5. Filtros y notas */
+  const nf2=descFiltros(), info=[["Inventario de existencias"],["Generado",new Date().toLocaleString("es-EC")],["Corte de datos",corte?corte.toLocaleString("es-EC"):""],
+    ["Usuario",sessionStorage.getItem("nat_name")||""],["Registros exportados",R.length],["Registros cargados",rows.length],[],["Filtros aplicados"],
+    ...(nf2.length?nf2:[["(ninguno)",""]]),[],["Notas"],
+    ["Sin valorización: el perfil del usuario no recibe costos del sistema."],["Las unidades de medida no son sumables entre materiales distintos."],
+    ["Almacenes consultados: los que tienen stock detectado, un almacén por consulta al servicio de stock."]];
+  ws=XLSX.utils.aoa_to_sheet(info); ws["!cols"]=cols([28,70]); XLSX.utils.book_append_sheet(wb,ws,"Filtros y notas");
+  const d=new Date(), pad=n=>String(n).padStart(2,"0");
+  XLSX.writeFile(wb,`inventario_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.xlsx`);
+  prog(`Excel generado: ${nf(R.length)} registros, ${bods.length} almacenes, ${mat.size} materiales.`); setTimeout(()=>prog(""),4000);
+}
+$("xls").onclick=exportarExcel;
 
 function filtered(){
   const r=vis().slice();
