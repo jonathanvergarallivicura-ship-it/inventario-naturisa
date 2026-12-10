@@ -151,10 +151,10 @@ details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
       <div class="kpi"><b id="r4">–</b><span>Sin movimiento (stock sin consumo)</span></div>
       <div class="kpi"><b id="r5">–</b><span>Con consumo y sin stock</span></div>
     </section>
-    <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Und.</th><th>Empresa</th><th class="n">Stock</th><th class="n" id="rhC">Consumo</th><th class="n">Consumo / mes</th><th class="n">Rotación anual (veces)</th><th class="n">Días de inventario</th><th>Clase</th></tr></thead><tbody id="rBody"></tbody></table>
+    <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Und.</th><th>Empresa</th><th class="n">Stock</th><th class="n" id="rhC">Consumo</th><th class="n" title="Consumo total del período dividido entre los meses: es un promedio, por eso puede tener decimales">Promedio mensual</th><th class="n">Rotación anual (veces)</th><th class="n">Días de inventario</th><th>Clase</th></tr></thead><tbody id="rBody"></tbody></table>
     <div id="rEmpty" class="empty">Primero carga el inventario completo en el Dashboard.</div></div>
     <div class="foot"><span id="rCount"></span></div>
-    <p class="hint">Consumo = salidas a orden (movimiento 261 de SAP, neto de reversos 262), por empresa. Validado contra MB51 de noviembre: coincide en el 99,9 % de los repuestos (códigos 13…). Solo incluye los materiales del catálogo de existencias (13…, 14…, 15…), no insumos ni producto terminado. Clases por cobertura (stock ÷ consumo mensual): Alta ≤ 3 meses, Media 3–12, Baja &gt; 12, Sin movimiento = hay stock y ningún consumo en el período. El stock es el de hoy, no un promedio del período. Sin valorización.</p>
+    <p class="hint">Consumo = salidas de SAP por empresa: movimiento 261 (a orden) y, en repuestos 13… y 14…, también 201 (a centro de costo). Validado contra MB51: noviembre coincide en el 99,9 % de los repuestos y el SKU 13011184 cuadra exacto con SAP en el año (1.300). El «Promedio mensual» es consumo ÷ meses, por eso puede tener decimales; el consumo total sí es el de SAP. Para los códigos 15… el servicio no suma el 201, así que su consumo puede quedar corto. Solo incluye los materiales del catálogo de existencias (13…, 14…, 15…), no insumos ni producto terminado. Clases por cobertura (stock ÷ consumo mensual): Alta ≤ 3 meses, Media 3–12, Baja &gt; 12, Sin movimiento = hay stock y ningún consumo en el período. El stock es el de hoy, no un promedio del período. Sin valorización.</p>
   </div>
   <div id="vCons" style="display:none">
   <div class="bar">
@@ -681,7 +681,7 @@ async function exportarExcel(){
     ws["!cols"]=cols([12,48,8,26,26,16,12]); XLSX.utils.book_append_sheet(wb,ws,"Comparación"); }
   /* 5a. Rotacion (si se cargo el consumo) */
   if(CONS){ const RR=calcRot(); ws=XLSX.utils.json_to_sheet(RR.filas.filter(x=>ROTCL.has(x.cl)).sort((a,b)=>b.cons-a.cons).map(x=>({"Cód. SAP":x.c,"Descripción":x.n,"Unidad":x.u,"Empresa":x.emp,"Stock hoy":x.s,
-      [`Consumo ${RR.N} meses`]:x.cons,"Consumo por mes":x.men,"Rotación anual (veces)":x.rot==null?"":x.rot,"Días de inventario":x.dias==null?"":Math.round(x.dias),"Cobertura (meses)":x.cob==null?"":x.cob,"Clase":x.cl})));
+      [`Consumo ${RR.N} meses`]:x.cons,"Promedio mensual":x.men,"Rotación anual (veces)":x.rot==null?"":x.rot,"Días de inventario":x.dias==null?"":Math.round(x.dias),"Cobertura (meses)":x.cob==null?"":x.cob,"Clase":x.cl})));
     ws["!cols"]=cols([12,48,8,14,12,16,14,18,16,16,16]); ws["!autofilter"]={ref:ws["!ref"]}; XLSX.utils.book_append_sheet(wb,ws,"Rotación"); }
   /* 5. Filtros y notas */
   const nf2=descFiltros(), info=[["Inventario de existencias"],["Generado",new Date().toLocaleString("es-EC")],["Corte de datos",corte?corte.toLocaleString("es-EC"):""],
@@ -689,7 +689,7 @@ async function exportarExcel(){
     ...(nf2.length?nf2:[["(ninguno)",""]]),[],["Notas"],
     ["Sin valorización: el perfil del usuario no recibe costos del sistema."],["Las unidades de medida no son sumables entre materiales distintos."],
     ["Almacenes consultados: los que tienen stock detectado, un almacén por consulta al servicio de stock."],
-    ["Hoja Rotación: consumo = movimiento 261 neto de 262 por empresa (no por almacén), meses completos desde 2026-01; stock de hoy; solo materiales del catálogo de existencias."]];
+    ["Hoja Rotación: consumo = movimiento 261 (y 201 en repuestos 13…/14…) por empresa; el promedio mensual puede tener decimales (no por almacén), meses completos desde 2026-01; stock de hoy; solo materiales del catálogo de existencias."]];
   ws=XLSX.utils.aoa_to_sheet(info); ws["!cols"]=cols([28,70]); XLSX.utils.book_append_sheet(wb,ws,"Filtros y notas");
   const d=new Date(), pad=n=>String(n).padStart(2,"0");
   XLSX.writeFile(wb,`inventario_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.xlsx`);
