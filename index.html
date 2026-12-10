@@ -141,7 +141,7 @@ details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
   <div id="vRot" style="display:none">
     <div class="bar"><button class="btn pri" id="rgo">Cargar consumo</button>
       <select id="rN"><option value="1">Último mes</option><option value="3" selected>Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12">Todo el período disponible</option></select>
-      <select id="rC"><option value="">Todas las clases</option><option>Alta</option><option>Media</option><option>Baja</option><option>Sin movimiento</option><option>Sin stock</option></select>
+      <details class="ms" id="rCd"><summary id="rCs">Todas las clases</summary><div class="pn"><div class="ol" id="rCo"></div><div style="display:flex;gap:6px"><button class="btn line" id="rCall" type="button">Todas</button><button class="btn line" id="rCnone" type="button">Ninguna</button></div></div></details>
       <select id="rO"><option value="cons">Mayor consumo</option><option value="cob">Mayor cobertura (más días de inventario)</option><option value="stk">Mayor stock</option><option value="cobm">Menor cobertura (riesgo de quiebre)</option></select>
       <span id="rinfo" style="color:var(--mut);font-size:12px">El consumo se consulta por meses completos (desde ene-2026). Respeta empresa, códigos, texto y unidad; ignora campamento, almacén y tipo porque el consumo es por empresa.</span></div>
     <section class="kpis">
@@ -403,6 +403,16 @@ $("tDash").onclick=()=>vista("dash"); $("tCons").onclick=()=>vista("cons"); $("t
 const EMP_ID={aquanaturisa:1,rionilo:2,naturisa:3,nortematex:4,natubio:5}, EMP_NOM={1:"Aquanaturisa",2:"Rio Nilo",3:"Naturisa",4:"Nortematex",5:"Natubio"};
 const empId=n=>EMP_ID[norm(n).replace(/[^a-z]/g,"")];
 let CONS=null, ROT=null, ROTN=0;
+const CLASES=["Alta","Media","Baja","Sin movimiento","Sin stock"], ROTCL=new Set(CLASES);
+function pintarClases(){
+  $("rCo").innerHTML=CLASES.map(c=>`<label><input type="checkbox" data-c="${c}"${ROTCL.has(c)?" checked":""}> ${c}</label>`).join("");
+  const n=ROTCL.size, fal=CLASES.filter(c=>!ROTCL.has(c));
+  $("rCs").textContent=n===CLASES.length?"Todas las clases":n===0?"Ninguna clase":n>=3?"Todas menos "+fal.join(", "):[...ROTCL].join(" + ");
+}
+$("rCo").onchange=e=>{const c=e.target.dataset.c; if(!c) return; e.target.checked?ROTCL.add(c):ROTCL.delete(c); pintarClases(); renderRot()};
+$("rCall").onclick=()=>{CLASES.forEach(c=>ROTCL.add(c)); pintarClases(); renderRot()};
+$("rCnone").onclick=()=>{ROTCL.clear(); pintarClases(); renderRot()};
+pintarClases();
 const p2=n=>String(n).padStart(2,"0"), fm1=v=>v.toLocaleString("es-EC",{maximumFractionDigits:1});
 function mesesCompletos(){ const h=new Date(), a=[]; let y=2026,m=1;
   while(y<h.getFullYear()||(y===h.getFullYear()&&m<h.getMonth()+1)){ a.push({y,m,dias:new Date(y,m,0).getDate()}); if(++m>12){m=1;y++} } return a; }
@@ -455,18 +465,18 @@ function renderRot(){
     E.textContent=!rows.length?"Primero carga el inventario completo en el Dashboard.":"Pulsa «Cargar consumo» para traer los meses completos desde enero de 2026."; return }
   if(!rows.some(r=>empId(r.sucursal))){ B.innerHTML=""; E.style.display="block"; ROT=null; kp("–","–","–","–","–"); $("rCount").textContent="";
     E.textContent="El inventario cargado no trae la empresa de cada almacén (sesión en modo reducido). Pulsa «Cargar inventario completo» otra vez en el Dashboard, o cierra sesión y vuelve a entrar."; return }
-  const R=calcRot(), cl=$("rC").value, o=$("rO").value;
+  const R=calcRot(), o=$("rO").value;
   $("rhC").textContent=`Consumo ${R.N} ${R.N===1?"mes":"meses"}`;
   $("rinfo").textContent=`Consumo de ${CONS.meses[CONS.meses.length-R.N].y}-${p2(CONS.meses[CONS.meses.length-R.N].m)} a ${CONS.meses[CONS.meses.length-1].y}-${p2(CONS.meses[CONS.meses.length-1].m)} (${R.dias} días). Stock: el de hoy.`;
   const f=R.filas, cnt=c=>f.filter(x=>x.cl===c).length;
   kp(nf(f.filter(x=>x.s>0).length),nf(cnt("Alta")),nf(cnt("Baja")),nf(cnt("Sin movimiento")),nf(cnt("Sin stock")));
-  const lista=f.filter(x=>!cl||x.cl===cl).sort((a,b)=>o==="cons"?b.cons-a.cons:o==="stk"?b.s-a.s:o==="cob"?((b.cob??-1)-(a.cob??-1))||(b.s-a.s):((a.cob??1e12)-(b.cob??1e12))||(b.cons-a.cons));
+  const lista=f.filter(x=>ROTCL.has(x.cl)).sort((a,b)=>o==="cons"?b.cons-a.cons:o==="stk"?b.s-a.s:o==="cob"?((b.cob??-1)-(a.cob??-1))||(b.s-a.s):((a.cob??1e12)-(b.cob??1e12))||(b.cons-a.cons));
   const LIM=500;
   B.innerHTML=lista.slice(0,LIM).map(x=>`<tr><td>${esc(x.c??"")}</td><td class="name">${esc(x.n??"")}</td><td>${esc(x.u??"")}</td><td>${esc(x.emp)}</td><td class="n">${fm1(x.s)}</td><td class="n">${fm1(x.cons)}</td><td class="n">${fm1(x.men)}</td><td class="n">${x.rot==null?"—":fm1(x.rot)}</td><td class="n">${x.dias==null?"—":nf(x.dias)}</td><td>${x.cl}</td></tr>`).join("");
   E.style.display=lista.length?"none":"block"; if(!lista.length) E.textContent="Sin materiales para este criterio.";
   $("rCount").textContent=`${nf(lista.length)} materiales`+(lista.length>LIM?` · mostrando los primeros ${LIM} (el Excel trae todos)`:"");
 }
-["rN","rC","rO"].forEach(i=>$(i).onchange=renderRot);
+["rN","rO"].forEach(i=>$(i).onchange=renderRot);
 
 /* ===== FILTROS GLOBALES (Dashboard y Consulta) ===== */
 let V=null;
@@ -670,7 +680,7 @@ async function exportarExcel(){
       ["A: "+cmp.a]:x.enA?x.a:"",["B: "+cmp.b]:x.enB?x.b:"","Diferencia (A − B)":x.dif,"Situación":x.enA&&x.enB?"En ambos":x.enA?"Solo en A":"Solo en B"})));
     ws["!cols"]=cols([12,48,8,26,26,16,12]); XLSX.utils.book_append_sheet(wb,ws,"Comparación"); }
   /* 5a. Rotacion (si se cargo el consumo) */
-  if(CONS){ const RR=calcRot(); ws=XLSX.utils.json_to_sheet(RR.filas.sort((a,b)=>b.cons-a.cons).map(x=>({"Cód. SAP":x.c,"Descripción":x.n,"Unidad":x.u,"Empresa":x.emp,"Stock hoy":x.s,
+  if(CONS){ const RR=calcRot(); ws=XLSX.utils.json_to_sheet(RR.filas.filter(x=>ROTCL.has(x.cl)).sort((a,b)=>b.cons-a.cons).map(x=>({"Cód. SAP":x.c,"Descripción":x.n,"Unidad":x.u,"Empresa":x.emp,"Stock hoy":x.s,
       [`Consumo ${RR.N} meses`]:x.cons,"Consumo por mes":x.men,"Rotación anual (veces)":x.rot==null?"":x.rot,"Días de inventario":x.dias==null?"":Math.round(x.dias),"Cobertura (meses)":x.cob==null?"":x.cob,"Clase":x.cl})));
     ws["!cols"]=cols([12,48,8,14,12,16,14,18,16,16,16]); ws["!autofilter"]={ref:ws["!ref"]}; XLSX.utils.book_append_sheet(wb,ws,"Rotación"); }
   /* 5. Filtros y notas */
