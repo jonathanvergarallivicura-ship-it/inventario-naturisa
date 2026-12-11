@@ -91,7 +91,7 @@ details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
 
 <header>
   <h1>Inventario <small id="who" style="font-weight:400;opacity:.85"></small></h1>
-  <nav class="tabs"><button id="tDash" class="on">Dashboard</button><button id="tCons">Consulta por bodega</button><button id="tComp">Comparar almacenes</button><button id="tRot">Rotación</button></nav>
+  <nav class="tabs"><button id="tDash" class="on">Dashboard</button><button id="tCons">Consulta por bodega</button><button id="tComp">Comparar almacenes</button><button id="tRot">Rotación</button><button id="tGer">Resumen gerencial</button></nav>
   <button class="btn" id="xls">Exportar Excel</button>
   <button class="btn" id="csv">Exportar CSV</button>
   <button class="btn sec" id="out">Cerrar sesión</button>
@@ -155,6 +155,34 @@ details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
     <div id="rEmpty" class="empty">Primero carga el inventario completo en el Dashboard.</div></div>
     <div class="foot"><span id="rCount"></span></div>
     <p class="hint">Consumo = salidas de SAP por empresa: movimiento 261 (a orden) y, en repuestos 13… y 14…, también 201 (a centro de costo). Validado contra MB51: noviembre coincide en el 99,9 % de los repuestos y el SKU 13011184 cuadra exacto con SAP en el año (1.300). El «Promedio mensual» es consumo ÷ meses, por eso puede tener decimales; el consumo total sí es el de SAP. Para los códigos 15… el servicio no suma el 201, así que su consumo puede quedar corto. Solo incluye los materiales del catálogo de existencias (13…, 14…, 15…), no insumos ni producto terminado. Clases por cobertura (stock ÷ consumo mensual): Alta ≤ 3 meses, Media 3–12, Baja &gt; 12, Sin movimiento = hay stock y ningún consumo en el período. El stock es el de hoy, no un promedio del período. Sin valorización.</p>
+  </div>
+  <div id="vGer" style="display:none">
+    <div class="bar"><button class="btn pri" id="ggo">Cargar inventario y consumo</button>
+      <select id="gN"><option value="1">Último mes</option><option value="3" selected>Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12">Todo el período disponible</option></select>
+      <span id="ginfo" style="color:var(--mut);font-size:12px">Respeta empresa, códigos, texto y unidad de los filtros de arriba (ignora campamento, almacén y tipo: el consumo es por empresa).</span></div>
+    <div id="gEmpty" class="empty">Pulsa «Cargar inventario y consumo» para armar el resumen.</div>
+    <div id="gBody" style="display:none">
+      <div class="bar" id="gCh" style="gap:6px"><b style="font-size:13px">Estatus a mostrar en gráficos y listas:</b></div>
+      <section class="kpis">
+        <div class="kpi"><b id="g1">–</b><span>Materiales analizados (con stock o consumo)</span></div>
+        <div class="kpi"><b id="g2">–</b><span>Rotación alta (cobertura ≤ 3 meses)</span></div>
+        <div class="kpi"><b id="g3">–</b><span>Cobertura mediana (meses)</span></div>
+        <div class="kpi"><b id="g4">–</b><span>Rotación anual mediana (veces/año)</span></div>
+        <div class="kpi"><b id="g5">–</b><span>Riesgo de quiebre (cobertura &lt; 1 mes)</span></div>
+        <div class="kpi"><b id="g6">–</b><span>Stock sin movimiento (% de materiales con stock)</span></div>
+      </section>
+      <div class="grid2">
+        <div class="chart"><h3>Distribución por estatus de rotación</h3><p>Cantidad de materiales por clase (todas las clases, sin importar la selección).</p><div id="gc1"></div></div>
+        <div class="chart"><h3>Estatus por empresa</h3><p>Reparto de las clases en cada empresa (barra al 100 %). Pasa el cursor para ver cantidades.</p><div id="gc2"></div><div id="gLeg" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:12px"></div></div>
+        <div class="chart"><h3>Cobertura de inventario</h3><p>Materiales según los meses de consumo que cubre su stock actual.</p><div id="gc3"></div></div>
+        <div class="chart"><h3>Materiales con consumo por mes</h3><p>Cantidad de materiales distintos con salidas en cada mes completo (no suma unidades).</p><div id="gc4"></div></div>
+        <div class="chart"><h3>Mayor consumo del período</h3><p>Top 10 por unidades consumidas (cada una en su unidad).</p><div id="gc5"></div></div>
+        <div class="chart"><h3>Riesgo de quiebre</h3><p>Top 10 con menor cobertura: meses que alcanza el stock con el consumo actual.</p><div id="gc6"></div></div>
+        <div class="chart"><h3>Stock sin movimiento</h3><p>Top 10 con más unidades paradas (hay stock y no hubo consumo en el período).</p><div id="gc7"></div></div>
+        <div class="chart"><h3>Mayor cobertura (sobre-stock)</h3><p>Top 10 con más meses de inventario entre los que sí tienen consumo.</p><div id="gc8"></div></div>
+      </div>
+      <p class="hint">Los KPIs usan todos los materiales filtrados; los gráficos por cobertura, mes y los Top 10 respetan los estatus marcados arriba. Medianas en vez de promedios para no distorsionar con materiales de unidades distintas. Stock = el de hoy; consumo según la hoja «Rotación».</p>
+    </div>
   </div>
   <div id="vCons" style="display:none">
   <div class="bar">
@@ -393,11 +421,11 @@ $("dgo").onclick=async()=>{
   $("dgo").disabled=false;
 };
 function vista(n){
-  for(const [k,id,t] of [["dash","vDash","tDash"],["cons","vCons","tCons"],["comp","vComp","tComp"],["rot","vRot","tRot"]]){
+  for(const [k,id,t] of [["dash","vDash","tDash"],["cons","vCons","tCons"],["comp","vComp","tComp"],["rot","vRot","tRot"],["ger","vGer","tGer"]]){
     $(id).style.display=k===n?"":"none"; $(t).classList.toggle("on",k===n)}
-  $("csv").style.display=n==="cons"?"":"none"; if(n==="comp") renderComp(); if(n==="rot") renderRot();
+  $("csv").style.display=n==="cons"?"":"none"; if(n==="comp") renderComp(); if(n==="rot") renderRot(); if(n==="ger") renderGer();
 }
-$("tDash").onclick=()=>vista("dash"); $("tCons").onclick=()=>vista("cons"); $("tComp").onclick=()=>vista("comp"); $("tRot").onclick=()=>vista("rot"); vista("dash");
+$("tDash").onclick=()=>vista("dash"); $("tCons").onclick=()=>vista("cons"); $("tComp").onclick=()=>vista("comp"); $("tRot").onclick=()=>vista("rot"); $("tGer").onclick=()=>vista("ger"); vista("dash");
 
 /* ===== ROTACION (consumo por empresa desde reports/in_out_items + stock actual) ===== */
 const EMP_ID={aquanaturisa:1,rionilo:2,naturisa:3,nortematex:4,natubio:5}, EMP_NOM={1:"Aquanaturisa",2:"Rio Nilo",3:"Naturisa",4:"Nortematex",5:"Natubio"};
@@ -455,7 +483,7 @@ function calcRot(){
   for(const [k,b] of base){ const e=CONS.map.get(k), cons=e?e.m.slice(off).reduce((a,v)=>a+v,0):0, men=cons/N,
       cob=cons>0?b.s/men:null, cl=claseRot(b.s,cons,cob);
     if(b.s<=0&&cons<=0) continue;
-    out.push({emp:EMP_NOM[b.id],c:b.c,n:b.n,u:b.u,s:b.s,cons,men,rot:b.s>0?men*12/b.s:null,dias:cons>0?b.s/(cons/dias):null,cob,cl}); }
+    out.push({k,emp:EMP_NOM[b.id],c:b.c,n:b.n,u:b.u,s:b.s,cons,men,rot:b.s>0?men*12/b.s:null,dias:cons>0?b.s/(cons/dias):null,cob,cl}); }
   ROT={N,dias,filas:out}; return ROT;
 }
 function renderRot(){
@@ -476,7 +504,70 @@ function renderRot(){
   E.style.display=lista.length?"none":"block"; if(!lista.length) E.textContent="Sin materiales para este criterio.";
   $("rCount").textContent=`${nf(lista.length)} materiales`+(lista.length>LIM?` · mostrando los primeros ${LIM} (el Excel trae todos)`:"");
 }
-["rN","rO"].forEach(i=>$(i).onchange=renderRot);
+["rN","rO"].forEach(i=>$(i).onchange=()=>{ if(i==="rN") $("gN").value=$("rN").value; renderRot(); renderGer() });
+
+/* ===== RESUMEN GERENCIAL (reutiliza calcRot: stock de hoy + consumo por meses completos) ===== */
+const GCOL={"Alta":"#2a9d6f","Media":"#257de0","Baja":"#d98e04","Sin movimiento":"#d6455d","Sin stock":"#6b7280"};
+const GDES={"Alta":"cobertura ≤ 3 meses","Media":"3 a 12 meses","Baja":"más de 12 meses","Sin movimiento":"stock sin consumo","Sin stock":"consumo sin stock"};
+const GCL=new Set(CLASES), MES3=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const gf=v=>Math.abs(v)<1?v.toLocaleString("es-EC",{maximumFractionDigits:2}):fm1(v);
+const med=a=>{ if(!a.length) return null; a=a.slice().sort((x,y)=>x-y); const m=a.length>>1; return a.length%2?a[m]:(a[m-1]+a[m])/2 };
+function gbars(id,data,fmt){ /* data: [{l,v,c,t}] */
+  const el=$(id); if(!data.length){el.innerHTML='<div class="empty" style="padding:16px">Sin datos</div>';return}
+  const mx=Math.max(...data.map(d=>d.v))||1;
+  el.innerHTML=data.map((d,i)=>`<div class="hb" style="cursor:default" data-i="${i}"><span class="lb">${esc(d.l)}</span><span class="tr"><span class="fl" style="width:${(Math.max(d.v,0)/mx*100).toFixed(1)}%;${d.c?"background:"+d.c:""}"></span></span><span class="v">${fmt(d.v)}</span></div>`).join("");
+  el.onmousemove=e=>{const r=e.target.closest(".hb"); if(!r) return hideTip(); const d=data[+r.dataset.i]; showTip(e,d.t||`${d.l}: ${fmt(d.v)}`)};
+  el.onmouseleave=hideTip;
+}
+function pintarChipsG(){
+  $("gCh").innerHTML='<b style="font-size:13px">Estatus a mostrar en gráficos y listas:</b>'+CLASES.map(c=>{const on=GCL.has(c);
+    return `<button type="button" class="btn line" data-c="${c}" title="${GDES[c]}" style="${on?`background:${GCOL[c]};color:#fff;border-color:${GCOL[c]}`:"opacity:.55"}">${c}</button>`}).join("");
+}
+$("gCh").onclick=e=>{const c=e.target.dataset&&e.target.dataset.c; if(!c) return; GCL.has(c)?GCL.delete(c):GCL.add(c); renderGer()};
+$("gN").onchange=()=>{ $("rN").value=$("gN").value; renderRot(); renderGer() };
+$("ggo").onclick=async()=>{ $("ggo").disabled=true;
+  try{ if(!rows.length) await $("dgo").onclick(); if(rows.length&&!CONS) await $("rgo").onclick(); }catch(e){prog("Error: "+e.message)}
+  $("ggo").disabled=false; renderGer() };
+function renderGer(){
+  const E=$("gEmpty"), C=$("gBody"); if(!E||$("vGer").style.display==="none") return;
+  const ok=rows.length&&CONS&&rows.some(r=>empId(r.sucursal));
+  C.style.display=ok?"":"none"; E.style.display=ok?"none":"block";
+  if(!ok){ E.textContent=!rows.length?"Pulsa «Cargar inventario y consumo» para armar el resumen (el inventario tarda unos minutos).":!CONS?"Falta cargar el consumo: pulsa «Cargar inventario y consumo».":"El inventario cargado no trae la empresa de cada almacén (modo reducido). Cierra sesión y vuelve a entrar."; return }
+  $("rN").value=$("gN").value; const R=calcRot(), base=R.filas, sel=base.filter(x=>GCL.has(x.cl));
+  pintarChipsG();
+  const n1=v=>v==null?"–":gf(v), pct=(a,b)=>b?Math.round(a/b*100)+" %":"–";
+  const conStock=base.filter(x=>x.s>0), cnt=c=>base.filter(x=>x.cl===c).length;
+  $("g1").textContent=nf(base.length); $("g2").textContent=pct(cnt("Alta"),conStock.length);
+  $("g3").textContent=n1(med(base.filter(x=>x.cob!=null&&x.s>0).map(x=>x.cob)));
+  $("g4").textContent=n1(med(base.filter(x=>x.rot!=null).map(x=>x.rot)));
+  $("g5").textContent=nf(base.filter(x=>x.cons>0&&x.s>0&&x.cob<1).length);
+  $("g6").textContent=pct(cnt("Sin movimiento"),conStock.length);
+  const m0=CONS.meses[CONS.meses.length-R.N]; $("ginfo").textContent=`Consumo de ${MES3[m0.m-1]}-${String(m0.y).slice(2)} a ${MES3[CONS.meses[CONS.meses.length-1].m-1]}-${String(CONS.meses[CONS.meses.length-1].y).slice(2)} (${R.dias} días). Stock: el de hoy. Respeta empresa, códigos, texto y unidad de los filtros.`;
+  /* 1. distribucion */
+  gbars("gc1",CLASES.map(c=>({l:c+" ("+GDES[c]+")",v:cnt(c),c:GCOL[c],t:`${c}: ${nf(cnt(c))} materiales (${pct(cnt(c),base.length)})`})),nf);
+  /* 2. por empresa (barras apiladas al 100 %) */
+  const em=new Map(); for(const x of base){ (em.get(x.emp)||em.set(x.emp,{}).get(x.emp))[x.cl]=((em.get(x.emp)||{})[x.cl]||0)+1 }
+  const tot=o=>Object.values(o).reduce((a,v)=>a+v,0), L=[...em].sort((a,b)=>tot(b[1])-tot(a[1]));
+  $("gc2").innerHTML=L.map(([e,o])=>`<div class="hb" style="grid-template-columns:minmax(90px,24%) 1fr 56px;cursor:default" data-e="${esc(e)}"><span class="lb">${esc(e)}</span><span class="tr" style="height:18px;display:flex;border-radius:4px;overflow:hidden">${CLASES.filter(c=>o[c]).map(c=>`<span data-c="${c}" style="width:${(o[c]/tot(o)*100).toFixed(2)}%;background:${GCOL[c]}"></span>`).join("")}</span><span class="v">${nf(tot(o))}</span></div>`).join("")||'<div class="empty" style="padding:16px">Sin datos</div>';
+  $("gc2").onmousemove=e=>{const r=e.target.closest(".hb"), sg=e.target.closest("[data-c]"); if(!r) return hideTip(); const o=em.get(r.dataset.e);
+    showTip(e, sg?`${r.dataset.e} · ${sg.dataset.c}: ${nf(o[sg.dataset.c])} de ${nf(tot(o))} (${pct(o[sg.dataset.c],tot(o))})`:`${r.dataset.e}: ${nf(tot(o))} materiales`)};
+  $("gc2").onmouseleave=hideTip;
+  $("gLeg").innerHTML=CLASES.map(c=>`<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GCOL[c]};margin-right:4px"></i>${c}</span>`).join("");
+  /* 3. cobertura */
+  const B=[["Sin consumo (hay stock)",x=>x.cons<=0&&x.s>0,GCOL["Sin movimiento"]],["Menos de 1 mes",x=>x.cob!=null&&x.s>0&&x.cob<1],["1 a 3 meses",x=>x.cob!=null&&x.s>0&&x.cob>=1&&x.cob<=3],["3 a 6 meses",x=>x.cob>3&&x.cob<=6],["6 a 12 meses",x=>x.cob>6&&x.cob<=12],["12 a 24 meses",x=>x.cob>12&&x.cob<=24],["Más de 24 meses",x=>x.cob>24]];
+  gbars("gc3",B.map(([l,f,c])=>({l,v:sel.filter(x=>x.s>0&&f(x)).length,c:c||"#257de0"})),nf);
+  /* 4. materiales con consumo por mes */
+  const keys=new Set(sel.map(x=>x.k)), ms=CONS.meses.slice(CONS.meses.length-R.N), off=CONS.meses.length-R.N, vals=ms.map((m,i)=>{let n=0; for(const k of keys){const e=CONS.map.get(k); if(e&&e.m[off+i]>0) n++} return n});
+  const W=Math.max(ms.length*56,300), H=190, mx=Math.max(...vals,1), bw=Math.min(36,(W-20)/ms.length-10);
+  $("gc4").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-height:230px" role="img" aria-label="Materiales con consumo por mes">`+vals.map((v,i)=>{const h=(H-50)*v/mx, x=10+i*((W-20)/ms.length)+((W-20)/ms.length-bw)/2;
+    return `<rect x="${x}" y="${H-30-h}" width="${bw}" height="${h}" rx="3" fill="#257de0"><title>${MES3[ms[i].m-1]}-${String(ms[i].y).slice(2)}: ${nf(v)} materiales</title></rect><text x="${x+bw/2}" y="${H-34-h}" text-anchor="middle" font-size="11" fill="#444">${nf(v)}</text><text x="${x+bw/2}" y="${H-12}" text-anchor="middle" font-size="11" fill="#777">${MES3[ms[i].m-1]}-${String(ms[i].y).slice(2)}</text>`}).join("")+`</svg>`;
+  /* 5-8. top 10 */
+  const lb=x=>`${x.c} · ${x.n} (${x.emp})`, top=(a,f,n=10)=>a.filter(f).slice(0,n);
+  gbars("gc5",top(sel.filter(x=>x.cons>0).sort((a,b)=>b.cons-a.cons),()=>true).map(x=>({l:lb(x),v:x.cons,t:`${lb(x)}: ${fm1(x.cons)} ${x.u||""} en ${R.N} m · stock ${fm1(x.s)}`})),fm1);
+  gbars("gc6",top(sel.filter(x=>x.cons>0&&x.s>0).sort((a,b)=>a.cob-b.cob||b.cons-a.cons),()=>true).map(x=>({l:lb(x),v:x.cob,c:GCOL["Sin movimiento"],t:`${lb(x)}: stock ${fm1(x.s)} ${x.u||""}, consumo/mes ${fm1(x.men)} → ${gf(x.cob)} meses`})),gf);
+  gbars("gc7",top(sel.filter(x=>x.cl==="Sin movimiento").sort((a,b)=>b.s-a.s),()=>true).map(x=>({l:lb(x),v:x.s,c:GCOL["Sin movimiento"],t:`${lb(x)}: ${fm1(x.s)} ${x.u||""} sin consumo en ${R.N} m`})),fm1);
+  gbars("gc8",top(sel.filter(x=>x.cons>0&&x.s>0).sort((a,b)=>b.cob-a.cob),()=>true).map(x=>({l:lb(x),v:x.cob,c:GCOL["Baja"],t:`${lb(x)}: stock ${fm1(x.s)} ${x.u||""} → ${fm1(x.cob)} meses de consumo`})),fm1);
+}
 
 /* ===== FILTROS GLOBALES (Dashboard y Consulta) ===== */
 let V=null;
@@ -513,7 +604,7 @@ function resumenFiltros(){
 function aplicarFiltros(){
   V=null; page=1;
   if(rows.length&&corte){ if(DF) setDF(DF,true); else renderDash(); }
-  render(); resumenFiltros(); renderComp(); renderRot();
+  render(); resumenFiltros(); renderComp(); renderRot(); renderGer();
 }
 function pintarLista(k){
   const d=document.querySelector(`details.ms[data-k="${k}"]`); if(!d) return;
