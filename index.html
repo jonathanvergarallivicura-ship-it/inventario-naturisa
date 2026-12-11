@@ -169,7 +169,10 @@ details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
     <div id="gEmpty" class="empty">Pulsa «Cargar inventario y consumo» para armar el resumen.</div>
     <div id="gBody" style="display:none">
       <section class="chart" style="margin-bottom:14px">
-        <div class="gf" id="gfCl"></div><div class="gf" id="gfSt"></div><div class="gf" id="gfFam"></div>
+        <div class="gf" id="gfCl"></div><div class="gf" id="gfSt"></div><div class="gf"><b>Tipo y familia:</b>
+          <details class="ms" id="gdTipo"><summary id="gsTipo">Todos los tipos</summary><div class="pn"><input type="search" id="gqTipo" placeholder="Buscar tipo…"><div class="ol" id="goTipo"></div><button class="btn line" type="button" data-a="clr">Limpiar (todos)</button></div></details>
+          <details class="ms" id="gdFam"><summary id="gsFam">Todas las familias</summary><div class="pn"><input type="search" id="gqFam" placeholder="Buscar familia…"><div class="ol" id="goFam"></div><button class="btn line" type="button" data-a="clr">Limpiar (todas)</button></div></details>
+          <span class="hint" style="margin:0">Familia = grupo de material de SAP; sin selección = todas.</span></div>
         <div id="gWarn" class="hint" style="margin:4px 0 0;color:#8a5a00"></div>
       </section>
       <section class="kpis">
@@ -183,6 +186,7 @@ details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
       <div class="grid2">
         <div class="chart"><h3>Distribución por estatus de rotación</h3><p>Materiales por clase. Clic en una barra para ver cuáles son.</p><div id="gc1"></div></div>
         <div class="chart"><h3>Estatus por empresa</h3><p>Reparto de clases por empresa. Clic en un tramo (o en la empresa) para ver los materiales.</p><div id="gc2"></div><div id="gLeg" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:12px"></div></div>
+        <div class="chart"><h3>Estatus por familia de artículos</h3><p>Top 15 familias (grupo de material) por cantidad, con el reparto de estatus. Clic en un tramo o en la familia para ver los materiales.</p><div id="gc9"></div></div>
         <div class="chart"><h3>Cobertura de inventario</h3><p>Materiales según los meses de consumo que cubre su stock actual. Clic para ver el detalle.</p><div id="gc3"></div></div>
         <div class="chart"><h3>Materiales con consumo por mes</h3><p>Materiales distintos con salidas en cada mes completo. Clic en una columna para ver cuáles.</p><div id="gc4"></div></div>
         <div class="chart"><h3>Mayor consumo del período</h3><p>Top 10 por unidades consumidas. Clic para ver stock por almacén y consumo mensual.</p><div id="gc5"></div></div>
@@ -191,10 +195,10 @@ details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
         <div class="chart"><h3>Mayor cobertura (sobre-stock)</h3><p>Top 10 con más meses de inventario. Clic para ver el detalle.</p><div id="gc8"></div></div>
       </div>
       <div class="chart" id="gDet" style="display:none">
-        <div class="top"><b>Detalle:</b><span class="chip" id="gDetChip"></span><button class="btn line" id="gDetClear">Quitar selección</button><span class="tot" id="gDetTot"></span></div>
+        <div class="top"><b>Detalle:</b><span class="chip" id="gDetChip"></span><label style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="gAgr"> Agrupar por familia</label><button class="btn line" id="gDetClear">Quitar selección</button><span class="tot" id="gDetTot"></span></div>
         <div id="gDetBody"></div><p class="hint" id="gDetNote"></p>
       </div>
-      <p class="hint">Filtros: los de arriba de la página (empresa, campamento, almacén, tipo, unidad, códigos, texto) más estatus, stock y familia de aquí. Todo es multiselección. Las tarjetas y los KPIs usan todas las clases; los gráficos de cobertura, mes y Top 10 respetan los estatus marcados. Medianas en vez de promedios porque las unidades no se suman. Stock = el de hoy.</p>
+      <p class="hint">Filtros: los de arriba de la página (empresa, campamento, almacén, tipo, unidad, códigos, texto) más estatus, stock, tipo y familia de aquí. Todo es multiselección y filtra por igual tarjetas, gráficos y listas: si desmarcas un estatus (por ejemplo «Sin stock»), desaparece de todo. Medianas en vez de promedios porque las unidades no se suman. Stock = el de hoy.</p>
     </div>
   </div>
   <div id="vCons" style="display:none">
@@ -523,7 +527,8 @@ function renderRot(){
 /* ===== RESUMEN GERENCIAL (reutiliza calcRot: stock de hoy + consumo por meses completos) ===== */
 const GCOL={"Alta":"#2a9d6f","Media":"#257de0","Baja":"#d98e04","Sin movimiento":"#d6455d","Sin stock":"#6b7280"};
 const GDES={"Alta":"cobertura ≤ 3 meses","Media":"3 a 12 meses","Baja":"más de 12 meses","Sin movimiento":"stock sin consumo","Sin stock":"consumo sin stock"};
-const GCL=new Set(CLASES), GST=new Set(["con","sin"]), GFAM=new Set(), MES3=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const GCL=new Set(CLASES), GST=new Set(["con","sin"]), GFAM=new Set(), GTIPO=new Set(), FAMN={g:new Map(),t:new Map()}, FAMS={tried:false,err:false}, ITEMFAM=new Map(); let GAGR=false;
+const MES3=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 let GD=null, G=null; /* GD = seleccion de detalle {l,fn,u,sort,item}; G = contexto de la ultima corrida */
 const gf=v=>Math.abs(v)<1?v.toLocaleString("es-EC",{maximumFractionDigits:2}):fm1(v);
 const med=a=>{ if(!a.length) return null; a=a.slice().sort((x,y)=>x-y); const m=a.length>>1; return a.length%2?a[m]:(a[m-1]+a[m])/2 };
@@ -545,7 +550,32 @@ function chipsG(id,tit,opts,set,todasVacio){ /* opts: [[valor,etiqueta,color,tit
 }
 $("gfCl").onclick=e=>{const v=e.target.dataset&&e.target.dataset.v; if(!v) return; GCL.has(v)?GCL.delete(v):GCL.add(v); renderGer()};
 $("gfSt").onclick=e=>{const v=e.target.dataset&&e.target.dataset.v; if(!v) return; GST.has(v)?GST.delete(v):GST.add(v); renderGer()};
-$("gfFam").onclick=e=>{const v=e.target.dataset&&e.target.dataset.v; if(!v) return; GFAM.has(v)?GFAM.delete(v):GFAM.add(v); renderGer()};
+/* familia = grupo de material (itemGroupId) y tipo = itemTypeId del catalogo /item; los nombres vienen de /item_group e /item_type */
+async function cargarFam(){
+  if(FAMS.tried) return; FAMS.tried=true;
+  const lst=d=>Array.isArray(d&&d.data)?d.data:(d&&d.data&&Array.isArray(d.data.data)?d.data.data:[]);
+  try{ for(const x of lst(await api("/item_group",{params:{PageSize:1000}}))) FAMN.g.set(x.idItemGroup,x.name);
+       for(const x of lst(await api("/item_type",{params:{PageSize:1000}}))) FAMN.t.set(x.idItemType,x.name);
+       if(!FAMN.g.size) FAMS.err=true; }
+  catch(e){ if(e.message==="SINACCESO"||e.message==="401") FAMS.err=true; FAMS.err=true }
+  renderGer();
+}
+function famDe(cod){
+  if(!ITEMFAM.size&&ITEMS) for(const it of ITEMS) ITEMFAM.set(String(it.codeSap),it);
+  const it=ITEMFAM.get(String(cod)); if(!it||it.itemGroupId==null) return {g:"(sin familia)",t:"(sin tipo)"};
+  return {g:FAMN.g.get(it.itemGroupId)||("Grupo "+it.itemGroupId), t:FAMN.t.get(it.itemTypeId)||("Tipo "+it.itemTypeId)};
+}
+function msG(id,set,items,todas){ /* items: [[valor,cantidad]] */
+  const q=norm($("gq"+id).value||"");
+  $("go"+id).innerHTML=items.filter(([v])=>!q||norm(v).includes(q)).map(([v,n])=>`<label><input type="checkbox" data-v="${encodeURIComponent(v)}"${set.has(v)?" checked":""}> ${esc(v)}<span class="c">${nf(n)}</span></label>`).join("")||'<div class="hint">Sin coincidencias</div>';
+  $("gs"+id).textContent=!set.size?todas:set.size<=2?[...set].join(" + "):set.size+" seleccionadas";
+}
+[["Tipo",GTIPO],["Fam",GFAM]].forEach(([id,set])=>{
+  $("go"+id).onchange=e=>{let v=e.target.dataset.v; if(v==null) return; v=decodeURIComponent(v); e.target.checked?set.add(v):set.delete(v); renderGer()};
+  $("gq"+id).oninput=()=>renderGer();
+  $("gd"+id).querySelector("[data-a]").onclick=()=>{set.clear(); renderGer()};
+});
+$("gAgr").onchange=e=>{GAGR=e.target.checked; renderGer()};
 $("gN").onchange=()=>{ $("rN").value=$("gN").value; GD=null; renderRot(); renderGer() };
 $("gDetClear").onclick=()=>setGD(null);
 $("ggo").onclick=async()=>{ $("ggo").disabled=true;
@@ -562,7 +592,7 @@ Object.keys(KG).forEach(id=>$(id).onclick=()=>{ if(!G) return; setGD(sameG(KG[id
 function detalleG(){
   const box=$("gDet"); if(!GD||!G){ box.style.display="none"; return }
   box.style.display=""; $("gDetChip").textContent=GD.l;
-  const R=G.R, cols=[["Cód. SAP",x=>esc(x.c??"")],["Descripción",x=>esc(x.n??""),"name"],["Und.",x=>esc(x.u??"")],["Empresa",x=>esc(x.emp)],["Stock",x=>fm1(x.s),"n"],["Consumo "+R.N+(R.N===1?" mes":" meses"),x=>fm1(x.cons),"n"],["Prom. mensual",x=>fm1(x.men),"n"],["Cobertura (meses)",x=>x.cob==null?"—":gf(x.cob),"n"],["Estatus",x=>`<span style="color:${GCOL[x.cl]};font-weight:600">${x.cl}</span>`]];
+  const R=G.R, cols=[["Cód. SAP",x=>esc(x.c??"")],["Descripción",x=>esc(x.n??""),"name"],["Und.",x=>esc(x.u??"")],["Empresa",x=>esc(x.emp)],["Familia",x=>esc(x.fam||"")],["Stock",x=>fm1(x.s),"n"],["Consumo "+R.N+(R.N===1?" mes":" meses"),x=>fm1(x.cons),"n"],["Prom. mensual",x=>fm1(x.men),"n"],["Cobertura (meses)",x=>x.cob==null?"—":gf(x.cob),"n"],["Estatus",x=>`<span style="color:${GCOL[x.cl]};font-weight:600">${x.cl}</span>`]];
   if(GD.item){
     const it=G.base0.find(x=>x.k===GD.item), [id,cod]=GD.item.split("|"), e=CONS.map.get(GD.item);
     const alm=rows.filter(r=>String(r.codeSap)===cod&&String(empId(r.sucursal))===id&&r.stock>0).sort((a,b)=>b.stock-a.stock);
@@ -571,8 +601,9 @@ function detalleG(){
       `<div class="grid2"><div class="scroll"><table><thead><tr><th>Almacén</th><th class="n">Stock</th></tr></thead><tbody>${alm.map(r=>`<tr><td>${esc(r.bodega)}</td><td class="n">${fm1(r.stock)}</td></tr>`).join("")||'<tr><td colspan="2">Sin stock en los almacenes.</td></tr>'}</tbody></table></div>
       <div class="scroll"><table><thead><tr><th>Mes</th><th class="n">Consumo</th></tr></thead><tbody>${CONS.meses.map((m,i)=>`<tr${i>=off?"":' style="opacity:.55"'}><td>${mlab(m)}</td><td class="n">${fm1(e?e.m[i]:0)}</td></tr>`).join("")}</tbody></table></div></div>`;
     $("gDetTot").textContent=`${alm.length} almacenes con stock`; $("gDetNote").textContent="Los meses atenuados quedan fuera del período elegido."; return }
-  const U=(GD.u==="base"?G.base:G.sel), L=U.filter(x=>GD.fn(x,G)).sort(GD.sort||((a,b)=>b.cons-a.cons)), LIM=300;
-  $("gDetBody").innerHTML=`<div class="scroll"><table><thead><tr>${cols.map(c=>`<th class="${c[2]==="n"?"n":""}" style="cursor:default">${c[0]}</th>`).join("")}</tr></thead><tbody>${L.slice(0,LIM).map(x=>`<tr>${cols.map(c=>`<td class="${c[2]||""}">${c[1](x)}</td>`).join("")}</tr>`).join("")||'<tr><td colspan="9">Sin materiales.</td></tr>'}</tbody></table></div>`;
+  const U=G.base, srt=GD.sort||((a,b)=>b.cons-a.cons), L=U.filter(x=>GD.fn(x,G)).sort(GAGR?((a,b)=>String(a.fam).localeCompare(String(b.fam),"es")||srt(a,b)):srt), LIM=300;
+  const cf=new Map(); for(const x of L) cf.set(x.fam,(cf.get(x.fam)||0)+1); let prev=null;
+  $("gDetBody").innerHTML=`<div class="scroll"><table><thead><tr>${cols.map(c=>`<th class="${c[2]==="n"?"n":""}" style="cursor:default">${c[0]}</th>`).join("")}</tr></thead><tbody>${L.slice(0,LIM).map(x=>{ const h=GAGR&&x.fam!==prev?(prev=x.fam,`<tr><td colspan="${cols.length}" style="background:#f4f6fa;font-weight:600">${esc(x.fam)} — ${nf(cf.get(x.fam))} materiales</td></tr>`):""; return h+`<tr>${cols.map(c=>`<td class="${c[2]||""}">${c[1](x)}</td>`).join("")}</tr>`}).join("")||'<tr><td colspan="10">Sin materiales.</td></tr>'}</tbody></table></div>`;
   $("gDetTot").textContent=`${nf(L.length)} materiales`; $("gDetNote").textContent=L.length>LIM?`Mostrando los primeros ${LIM}. El Excel (hoja Rotación) trae todos.`:"";
 }
 function renderGer(){
@@ -581,15 +612,17 @@ function renderGer(){
   C.style.display=ok?"":"none"; E.style.display=ok?"none":"block";
   if(!ok){ E.textContent=!rows.length?"Pulsa «Cargar inventario y consumo» para armar el resumen (el inventario tarda unos minutos).":!CONS?"Falta cargar el consumo: pulsa «Cargar inventario y consumo».":"El inventario cargado no trae la empresa de cada almacén (modo reducido). Cierra sesión y vuelve a entrar."; return }
   $("rN").value=$("gN").value; const R=calcRot(true), base0=R.filas, off=CONS.meses.length-R.N;
-  const fams=[...new Set(base0.map(x=>String(x.c??"").slice(0,2)))].filter(Boolean).sort();
-  for(const f of [...GFAM]) if(!fams.includes(f)) GFAM.delete(f);
-  const base=base0.filter(x=>(x.s>0?GST.has("con"):GST.has("sin"))&&(!GFAM.size||GFAM.has(String(x.c??"").slice(0,2)))), sel=base.filter(x=>GCL.has(x.cl));
+  if(!FAMS.tried) cargarFam();
+  for(const x of base0){ const f=famDe(x.c); x.fam=f.g; x.tipo=f.t }
+  const cuenta=k=>{const m=new Map(); for(const x of base0) m.set(x[k],(m.get(x[k])||0)+1); return [...m].sort((a,b)=>b[1]-a[1])};
+  msG("Tipo",GTIPO,cuenta("tipo"),"Todos los tipos"); msG("Fam",GFAM,cuenta("fam"),"Todas las familias");
+  /* el estatus, el stock, el tipo y la familia filtran TODO: tarjetas, gráficos y listas */
+  const sel=base0.filter(x=>(x.s>0?GST.has("con"):GST.has("sin"))&&(!GTIPO.size||GTIPO.has(x.tipo))&&(!GFAM.size||GFAM.has(x.fam))&&GCL.has(x.cl)), base=sel;
   G={R,base0,base,sel,off};
   chipsG("gfCl","Estatus:",CLASES.map(c=>[c,c,GCOL[c],GDES[c]]),GCL);
   chipsG("gfSt","Stock:",[["con","Con stock"],["sin","Sin stock (solo consumo)"]],GST);
-  chipsG("gfFam","Familia (código):",fams.map(f=>[f,f+"…"]),GFAM,true);
   const am=[...FILT.camp,...FILT.bod,...FILT.tipo].length;
-  $("gWarn").textContent=R.filtAlm?"⚠ Hay filtro de campamento/almacén/tipo: el stock es solo el de esos almacenes, pero el consumo es de toda la empresa (SAP no lo da por almacén). La cobertura queda sobrestimada y no se listan materiales «Sin stock».":"";
+  $("gWarn").textContent=(FAMS.err?"⚠ Los nombres de familia no están disponibles todavía (falta actualizar el Worker con las rutas /item_group e /item_type): se muestran como «Grupo N». ":"")+(R.filtAlm?"⚠ Hay filtro de campamento/almacén/tipo: el stock es solo el de esos almacenes, pero el consumo es de toda la empresa (SAP no lo da por almacén). La cobertura queda sobrestimada y no se listan materiales «Sin stock».":"");
   const n1=v=>v==null?"–":gf(v), pct=(a,b)=>b?Math.round(a/b*100)+" %":"–";
   const conStock=base.filter(x=>x.s>0), cnt=c=>base.filter(x=>x.cl===c).length;
   $("g1").textContent=nf(base.length); $("g2").textContent=pct(cnt("Alta"),conStock.length);
@@ -600,16 +633,20 @@ function renderGer(){
   Object.keys(KG).forEach(id=>$(id).classList.toggle("sel",sameG(KG[id])));
   const m0=CONS.meses[off], m1=CONS.meses[CONS.meses.length-1]; $("ginfo").textContent=`Consumo de ${mlab(m0)} a ${mlab(m1)} (${R.dias} días). Stock: el de hoy.`;
   /* 1. distribucion */
-  gbars("gc1",CLASES.map(c=>({l:c+" ("+GDES[c]+")",v:cnt(c),c:GCOL[c],t:`${c}: ${nf(cnt(c))} materiales (${pct(cnt(c),base.length)})`,g:{l:"Estatus: "+c,u:"base",fn:x=>x.cl===c,sort:(a,b)=>b.cons-a.cons||b.s-a.s}})),nf);
-  /* 2. por empresa */
-  const em=new Map(); for(const x of base){ const o=em.get(x.emp)||em.set(x.emp,{}).get(x.emp); o[x.cl]=(o[x.cl]||0)+1 }
-  const tot=o=>Object.values(o).reduce((a,v)=>a+v,0), L=[...em].sort((a,b)=>tot(b[1])-tot(a[1]));
-  $("gc2").innerHTML=L.map(([e,o])=>`<div class="hb${sameG({l:e})?" sel":""}" style="grid-template-columns:minmax(90px,24%) 1fr 56px" data-e="${esc(e)}"><span class="lb">${esc(e)}</span><span class="tr" style="height:18px;display:flex;border-radius:4px;overflow:hidden">${CLASES.filter(c=>o[c]).map(c=>`<span data-c="${c}" style="width:${(o[c]/tot(o)*100).toFixed(2)}%;background:${GCOL[c]}"></span>`).join("")}</span><span class="v">${nf(tot(o))}</span></div>`).join("")||'<div class="empty" style="padding:16px">Sin datos</div>';
-  $("gc2").onmousemove=e=>{const r=e.target.closest(".hb"), sg=e.target.closest("[data-c]"); if(!r) return hideTip(); const o=em.get(r.dataset.e);
-    showTip(e, sg?`${r.dataset.e} · ${sg.dataset.c}: ${nf(o[sg.dataset.c])} de ${nf(tot(o))} (${pct(o[sg.dataset.c],tot(o))})`:`${r.dataset.e}: ${nf(tot(o))} materiales`)};
-  $("gc2").onmouseleave=hideTip;
-  $("gc2").onclick=e=>{const r=e.target.closest(".hb"); if(!r) return; const emp=r.dataset.e, sg=e.target.closest("[data-c]"), cl=sg&&sg.dataset.c;
-    const g=cl?{l:`${emp} · ${cl}`,u:"base",fn:x=>x.emp===emp&&x.cl===cl,sort:(a,b)=>b.cons-a.cons||b.s-a.s}:{l:emp,u:"base",fn:x=>x.emp===emp,sort:(a,b)=>b.cons-a.cons||b.s-a.s}; setGD(sameG(g)?null:g)};
+  gbars("gc1",CLASES.filter(c=>GCL.has(c)).map(c=>({l:c+" ("+GDES[c]+")",v:cnt(c),c:GCOL[c],t:`${c}: ${nf(cnt(c))} materiales (${pct(cnt(c),base.length)})`,g:{l:"Estatus: "+c,u:"base",fn:x=>x.cl===c,sort:(a,b)=>b.cons-a.cons||b.s-a.s}})),nf);
+  /* 2 y 9. barras apiladas por empresa y por familia */
+  const tot=o=>Object.values(o).reduce((a,v)=>a+v,0);
+  function stackG(id,keyFn,lim){
+    const em=new Map(); for(const x of base){ const k=keyFn(x), o=em.get(k)||em.set(k,{}).get(k); o[x.cl]=(o[x.cl]||0)+1 }
+    const L=[...em].sort((a,b)=>tot(b[1])-tot(a[1])).slice(0,lim||1e9), el=$(id);
+    el.innerHTML=L.map(([e,o])=>`<div class="hb${sameG({l:e})?" sel":""}" style="grid-template-columns:minmax(110px,30%) 1fr 56px" data-e="${encodeURIComponent(e)}"><span class="lb" title="${esc(e)}">${esc(e)}</span><span class="tr" style="height:18px;display:flex;border-radius:4px;overflow:hidden">${CLASES.filter(c=>o[c]).map(c=>`<span data-c="${c}" style="width:${(o[c]/tot(o)*100).toFixed(2)}%;background:${GCOL[c]}"></span>`).join("")}</span><span class="v">${nf(tot(o))}</span></div>`).join("")||'<div class="empty" style="padding:16px">Sin datos</div>';
+    el.onmousemove=e=>{const r=e.target.closest(".hb"), sg=e.target.closest("[data-c]"); if(!r) return hideTip(); const k=decodeURIComponent(r.dataset.e), o=em.get(k);
+      showTip(e, sg?`${k} · ${sg.dataset.c}: ${nf(o[sg.dataset.c])} de ${nf(tot(o))} (${pct(o[sg.dataset.c],tot(o))})`:`${k}: ${nf(tot(o))} materiales`)};
+    el.onmouseleave=hideTip;
+    el.onclick=e=>{const r=e.target.closest(".hb"); if(!r) return; const k=decodeURIComponent(r.dataset.e), sg=e.target.closest("[data-c]"), cl=sg&&sg.dataset.c;
+      const g=cl?{l:`${k} · ${cl}`,u:"base",fn:x=>keyFn(x)===k&&x.cl===cl,sort:(a,b)=>b.cons-a.cons||b.s-a.s}:{l:k,u:"base",fn:x=>keyFn(x)===k,sort:(a,b)=>b.cons-a.cons||b.s-a.s}; setGD(sameG(g)?null:g)};
+  }
+  stackG("gc2",x=>x.emp); stackG("gc9",x=>x.fam,15);
   $("gLeg").innerHTML=CLASES.map(c=>`<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GCOL[c]};margin-right:4px"></i>${c}</span>`).join("");
   /* 3. cobertura */
   const B=[["Sin consumo (hay stock)",x=>x.cons<=0&&x.s>0,GCOL["Sin movimiento"]],["Menos de 1 mes",x=>x.cob!=null&&x.s>0&&x.cob<1],["1 a 3 meses",x=>x.cob!=null&&x.s>0&&x.cob>=1&&x.cob<=3],["3 a 6 meses",x=>x.cob>3&&x.cob<=6],["6 a 12 meses",x=>x.cob>6&&x.cob<=12],["12 a 24 meses",x=>x.cob>12&&x.cob<=24],["Más de 24 meses",x=>x.cob>24]];
