@@ -50,7 +50,7 @@ header{position:sticky;top:0;z-index:30}
 body.menu-off #menu{margin-left:-260px;visibility:hidden}
 #content{width:100%;min-width:0}
 .hb.dos{grid-template-columns:minmax(150px,58%) 1fr 64px;padding:4px 0}
-.hb .lb small{display:block;color:var(--mut);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.hb .lb small{display:block;color:var(--mut);font-size:11px}
 #secc{font-weight:400;opacity:.85;font-size:14px}
 .dcard{margin-bottom:16px}.dcard .bar{margin:10px 0 0}
 #dMsg{margin-top:10px;font-size:13px;white-space:pre-line}
@@ -64,11 +64,11 @@ body.menu-off #menu{margin-left:-260px;visibility:hidden}
 #estado .eg b{font-size:17px}
 #estado .eg small{display:block;color:var(--mut);font-size:12px}
 #dgo,#rgo,#ggo{display:none}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;margin-top:4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:16px;margin-top:4px}
 .chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
 .chart h3{margin:0;font-size:15px}.chart p{margin:2px 0 12px;color:var(--mut);font-size:12px}
 .hb{display:grid;grid-template-columns:minmax(120px,38%) 1fr 64px;align-items:center;gap:10px;padding:3px 0;font-size:13px}
-.hb .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .lb{white-space:normal;overflow-wrap:anywhere;line-height:1.3;min-width:0}
 .hb .tr{height:14px;position:relative}
 .hb .fl{position:absolute;left:0;top:0;bottom:0;background:#257de0;border-radius:0 4px 4px 0;min-width:2px}
 .hb:hover .fl{background:#1b64be}.hb:hover{background:#f4f6fa}
@@ -311,7 +311,7 @@ const SIN_ACCESO="No tienes acceso a las existencias. Tus credenciales son váli
 const $=id=>document.getElementById(id);
 const norm=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const tok=()=>sessionStorage.getItem("nat_token");
-let ITEMS=null, WH=[], rows=[], sortK="name", sortD=1, page=1, corte=null;
+let ITEMS=null, WH=[], rows=[], sortK="stock", sortD=-1, page=1, corte=null;
 /* SES cambia al cerrar sesion: una carga vieja que termine despues no puede escribir datos */
 let SES=0, CARGANDO=false, PASO="", INCOMP=[], ERRINV=false, CBOD=null; const REFB=new Map();
 const COLS=[["codeSap","Cód. SAP"],["name","Descripción"],["grupo","Grupo de artículo"],["unidad","Und."],["sucursal","Empresa"],["centro","Centro"],["bodega","Bodega"],["stock","Stock",1],["precio","Precio USD",1],["valor","Valor USD",1]];
@@ -525,7 +525,8 @@ let DF=null, DM=null; // filtro activo del dashboard y mapa material->set de bod
 function sameF(a,b){return a&&b&&a.t===b.t&&a.v===b.v}
 const totRow=(fmt,tot,data)=>{ const t=tot||{}, v=t.v!=null?t.v:data.reduce((a,d)=>a+d.v,0); return `<div class="tot-row"><span>${esc(t.l||"Total")}</span><span></span><span class="v">${(t.f||fmt)(v)}</span></div>` };
 const grp=c=>famDe(c).g; /* grupo de articulo: NOMBRE · codigo SAP */
-function bars(id,data,fmt,tot){ // data: [{l,v,t,f}] ya ordenado desc; f = filtro al hacer clic
+function bars(id,data,fmt,tot){ // data: [{l,v,t,f}]; se muestra de mayor a menor; f = filtro al hacer clic
+  data=[...data].sort((a,b)=>b.v-a.v);
   const el=$(id); if(!data.length){el.innerHTML='<div class="empty" style="padding:16px">Sin datos</div>';return}
   const mx=Math.max(...data.map(d=>d.v))||1;
   el.innerHTML=data.map((d,i)=>`<div class="hb${d.s?" dos":""}${sameF(DF,d.f)?" sel":""}" data-i="${i}" title="Clic para ver el detalle"><span class="lb">${String(d.l).replace(/</g,"&lt;")}${d.s?`<small>${esc(d.s)}</small>`:""}</span>
@@ -549,7 +550,7 @@ function setDF(f,quiet){
   DF=f; renderDash(); const c=$("det");
   if(!f){c.style.display="none";return}
   c.style.display="block";
-  const r=vis().filter(aplicaDF).sort((a,b)=>String(a.codeSap).localeCompare(b.codeSap)||String(a.bodega).localeCompare(b.bodega));
+  const r=vis().filter(aplicaDF).sort((a,b)=>b.stock-a.stock||String(a.codeSap).localeCompare(b.codeSap));
   $("detChip").textContent=f.l||"Filtro";
   const tot=r.reduce((a,x)=>a+x.stock,0), un=new Set(r.map(x=>x.unidad));
   $("detTot").textContent=`${nf(r.length)} registros · ${new Set(r.map(x=>x.idItem)).size} materiales`+(un.size===1?` · ${nf(tot)} ${[...un][0]||""} en total`:"");
@@ -725,7 +726,8 @@ function perTxt(R){ const off=CONS.meses.length-R.N, a=CONS.meses[off], z=CONS.m
   return `${mlab(a).replace("*","")} a ${z.parcial?p2(z.dias)+"-"+MES3[z.m-1]+"-"+String(z.y).slice(2):mlab(z)} (${R.dias} días)`; }
 const sameG=g=>!!GD&&!!g&&GD.l===g.l;
 function setGD(g){ GD=g; renderGer(); if(g){ const c=$("gDet"); c.scrollIntoView({behavior:"smooth",block:"nearest"}) } }
-function gbars(id,data,fmt,tot){ /* data: [{l,v,c,t,g}] g = seleccion que abre el detalle */
+function gbars(id,data,fmt,tot){ /* data: [{l,v,c,t,g}] g = seleccion que abre el detalle; siempre de mayor a menor */
+  data=[...data].sort((a,b)=>b.v-a.v);
   const el=$(id); if(!data.length){el.innerHTML='<div class="empty" style="padding:16px">Sin datos</div>';return}
   const mx=Math.max(...data.map(d=>d.v))||1;
   el.innerHTML=data.map((d,i)=>`<div class="hb${d.s?" dos":""}${sameG(d.g)?" sel":""}" data-i="${i}" title="Clic para ver el detalle"><span class="lb">${d.dot?dotF(d.dot):""}${esc(d.l)}${d.s?`<small>${esc(d.s)}</small>`:""}</span><span class="tr"><span class="fl" style="width:${(Math.max(d.v,0)/mx*100).toFixed(1)}%;${d.c?"background:"+d.c:""}"></span></span><span class="v">${fmt(d.v)}</span></div>`).join("")+totRow(fmt,tot,data);
@@ -781,10 +783,10 @@ $("ggo").onclick=async()=>{ $("ggo").disabled=true;
   $("ggo").disabled=false; renderGer() };
 /* tarjetas: cada una abre la lista que la explica */
 const KG={kg1:{l:"Todos los materiales analizados",u:"base",fn:()=>true,sort:(a,b)=>b.cons-a.cons},
-  kg2:{l:"Rotación alta",u:"base",fn:x=>x.cl==="Alta",sort:(a,b)=>a.cob-b.cob},
-  kg3:{l:"Materiales con cobertura calculada",u:"base",fn:x=>x.cob!=null&&x.s>0,sort:(a,b)=>a.cob-b.cob},
+  kg2:{l:"Rotación alta",u:"base",fn:x=>x.cl==="Alta",sort:(a,b)=>b.cob-a.cob},
+  kg3:{l:"Materiales con cobertura calculada",u:"base",fn:x=>x.cob!=null&&x.s>0,sort:(a,b)=>b.cob-a.cob},
   kg4:{l:"Materiales con rotación anual",u:"base",fn:x=>x.rot!=null,sort:(a,b)=>b.rot-a.rot},
-  kg5:{l:"Riesgo de quiebre (cobertura < 1 mes)",u:"base",fn:x=>x.cons>0&&x.s>0&&x.cob<1,sort:(a,b)=>a.cob-b.cob||b.cons-a.cons},
+  kg5:{l:"Riesgo de quiebre (cobertura < 1 mes)",u:"base",fn:x=>x.cons>0&&x.s>0&&x.cob<1,sort:(a,b)=>b.cob-a.cob||b.cons-a.cons},
   kg6:{l:"Stock sin movimiento",u:"base",fn:x=>x.cl==="Sin movimiento",sort:(a,b)=>b.s-a.s}};
 Object.keys(KG).forEach(id=>$(id).onclick=()=>{ if(!G) return; setGD(sameG(KG[id])?null:KG[id]) });
 function detalleG(){
@@ -797,9 +799,10 @@ function detalleG(){
     const off=CONS.meses.length-R.N;
     $("gDetBody").innerHTML=(it?`<p style="margin:0 0 8px"><b>${esc(it.c)} · ${esc(it.n)}</b> (${esc(it.emp)}) · ${esc(grp(it.c))} — Stock total ${fm1(it.s)} ${esc(it.u||"")} · Consumo ${R.dias} d: ${fm1(it.cons)} · Prom. mensual ${fm1(it.men)} · Cobertura ${it.cob==null?"—":gf(it.cob)} meses · Estatus <b style="color:${GCOL[it.cl]}">${it.cl}</b></p>`:"")+
       `<div class="grid2"><div class="scroll"><table><thead><tr><th>Almacén</th><th class="n">Stock</th></tr></thead><tbody>${alm.map(r=>`<tr><td>${esc(r.bodega)}</td><td class="n">${fm1(r.stock)}</td></tr>`).join("")||'<tr><td colspan="2">Sin stock en los almacenes.</td></tr>'}</tbody><tfoot><tr><td>Total</td><td class="n">${fm1(alm.reduce((t,r)=>t+r.stock,0))}</td></tr></tfoot></table></div>
-      <div class="scroll"><table><thead><tr><th>Mes</th><th class="n">Consumo</th></tr></thead><tbody>${CONS.meses.map((m,i)=>`<tr${i>=off?"":' style="opacity:.55"'}><td>${mlab(m)}</td><td class="n">${fm1(e?e.m[i]:0)}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total período elegido</td><td class="n">${fm1(e?e.m.slice(off).reduce((t,v)=>t+v,0):0)}</td></tr></tfoot></table></div></div>`;
+      <div class="scroll"><table><thead><tr><th>Mes</th><th class="n">Consumo</th></tr></thead><tbody>${CONS.meses.map((m,i)=>i).sort((a,b)=>(e?e.m[b]-e.m[a]:0)||b-a).map(i=>`<tr${i>=off?"":' style="opacity:.55"'}><td>${mlab(CONS.meses[i])}</td><td class="n">${fm1(e?e.m[i]:0)}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total período elegido</td><td class="n">${fm1(e?e.m.slice(off).reduce((t,v)=>t+v,0):0)}</td></tr></tfoot></table></div></div>`;
     $("gDetTot").textContent=`${alm.length} almacenes con stock`; $("gDetNote").textContent="Los meses atenuados quedan fuera del período elegido."; return }
-  const U=G.base, srt=GD.sort||((a,b)=>b.cons-a.cons), L=U.filter(x=>GD.fn(x,G)).sort(GAGR?((a,b)=>String(a.fam).localeCompare(String(b.fam),"es")||srt(a,b)):srt), LIM=300;
+  const U=G.base, srt=GD.sort||((a,b)=>b.cons-a.cons), L=U.filter(x=>GD.fn(x,G)).sort(srt), LIM=300;
+  if(GAGR){ const nF=new Map(); for(const x of L) nF.set(x.fam,(nF.get(x.fam)||0)+1); L.sort((a,b)=>nF.get(b.fam)-nF.get(a.fam)||String(a.fam).localeCompare(String(b.fam),"es")||srt(a,b)) }
   const cf=new Map(); for(const x of L) cf.set(x.fam,(cf.get(x.fam)||0)+1); let prev=null;
   $("gDetBody").innerHTML=`<div class="scroll"><table><thead><tr>${cols.map(c=>`<th class="${c[2]==="n"?"n":""}" style="cursor:default">${c[0]}</th>`).join("")}</tr></thead><tbody>${L.slice(0,LIM).map(x=>{ const h=GAGR&&x.fam!==prev?(prev=x.fam,`<tr><td colspan="${cols.length}" style="background:#f4f6fa;font-weight:600">${dotF(x.fam)}${esc(x.fam)} — ${nf(cf.get(x.fam))} materiales</td></tr>`):""; return h+`<tr>${cols.map(c=>`<td class="${c[2]||""}">${c[1](x)}</td>`).join("")}</tr>`}).join("")||'<tr><td colspan="10">Sin materiales.</td></tr>'}</tbody>${L.length?`<tfoot><tr><td>Total</td><td>${nf(L.length)} materiales</td><td></td><td></td><td></td><td class="n">${fm1(L.reduce((t,x)=>t+x.s,0))}</td><td class="n">${fm1(L.reduce((t,x)=>t+x.cons,0))}</td><td class="n">${fm1(L.reduce((t,x)=>t+x.men,0))}</td><td></td><td></td></tr></tfoot>`:""}</table></div>`;
   $("gDetTot").textContent=`${nf(L.length)} materiales`; $("gDetNote").textContent=L.length>LIM?`Mostrando los primeros ${LIM}. El Excel (hoja Rotación) trae todos.`:"";
@@ -832,7 +835,7 @@ function renderGer(){
     $("g7t").textContent=`Valor del inventario (USD) · ${nf(cp.length)} de ${nf(conStock.length)} con precio` }
   /* HERO: Alta / Media / Baja / Sin movimiento (cantidad, stock y rotacion) */
   const HC=["Alta","Media","Baja","Sin movimiento"].filter(c=>GCL.has(c));
-  const hs=HC.map(c=>{ const a=base.filter(x=>x.cl===c); return {c,n:a.length,stk:a.reduce((t,x)=>t+x.s,0),rot:med(a.filter(x=>x.rot!=null).map(x=>x.rot)),cob:med(a.filter(x=>x.cob!=null&&x.s>0).map(x=>x.cob))} });
+  const hs=HC.map(c=>{ const a=base.filter(x=>x.cl===c); return {c,n:a.length,stk:a.reduce((t,x)=>t+x.s,0),rot:med(a.filter(x=>x.rot!=null).map(x=>x.rot)),cob:med(a.filter(x=>x.cob!=null&&x.s>0).map(x=>x.cob))} }).sort((a,b)=>b.n-a.n);
   const HT=hs.reduce((t,h)=>t+h.n,0), hg=c=>({l:"Estatus: "+c,u:"base",fn:x=>x.cl===c,sort:(a,b)=>b.cons-a.cons||b.s-a.s});
   if(!HT){ $("gHd").innerHTML=""; $("gHt").innerHTML='<div class="empty" style="padding:16px">Sin materiales con estos filtros.</div>' }
   else {
@@ -858,7 +861,7 @@ function renderGer(){
   function stackG(id,keyFn,lim,dot){
     const em=new Map(); for(const x of base){ const k=keyFn(x), o=em.get(k)||em.set(k,{}).get(k); o[x.cl]=(o[x.cl]||0)+1 }
     const L=[...em].sort((a,b)=>tot(b[1])-tot(a[1])).slice(0,lim||1e9), el=$(id);
-    el.innerHTML=L.map(([e,o])=>`<div class="hb${sameG({l:e})?" sel":""}" style="grid-template-columns:minmax(110px,30%) 1fr 56px" data-e="${encodeURIComponent(e)}"><span class="lb" title="${esc(e)}">${dot?dotF(e):""}${esc(e)}</span><span class="tr" style="height:18px;display:flex;border-radius:4px;overflow:hidden">${CLASES.filter(c=>o[c]).map(c=>`<span data-c="${c}" style="width:${(o[c]/tot(o)*100).toFixed(2)}%;background:${GCOL[c]}"></span>`).join("")}</span><span class="v">${nf(tot(o))}</span></div>`).join("")+(L.length?(()=>{ const ag={}; for(const [,o] of em) for(const c in o) ag[c]=(ag[c]||0)+o[c]; return `<div class="tot-row" style="grid-template-columns:minmax(110px,30%) 1fr 56px"><span>${lim?"Total (todas las familias)":"Total"}</span><span style="height:18px;display:flex;border-radius:4px;overflow:hidden">${CLASES.filter(c=>ag[c]).map(c=>`<span style="width:${(ag[c]/tot(ag)*100).toFixed(2)}%;background:${GCOL[c]}" title="${c}: ${nf(ag[c])}"></span>`).join("")}</span><span class="v">${nf(tot(ag))}</span></div>` })():'<div class="empty" style="padding:16px">Sin datos</div>');
+    el.innerHTML=L.map(([e,o])=>`<div class="hb${sameG({l:e})?" sel":""}" style="grid-template-columns:minmax(150px,46%) 1fr 56px" data-e="${encodeURIComponent(e)}"><span class="lb">${dot?dotF(e):""}${dot?esc(e).replace(/ · (M\w+)$/,"<small>$1</small>"):esc(e)}</span><span class="tr" style="height:18px;display:flex;border-radius:4px;overflow:hidden">${CLASES.filter(c=>o[c]).map(c=>`<span data-c="${c}" style="width:${(o[c]/tot(o)*100).toFixed(2)}%;background:${GCOL[c]}"></span>`).join("")}</span><span class="v">${nf(tot(o))}</span></div>`).join("")+(L.length?(()=>{ const ag={}; for(const [,o] of em) for(const c in o) ag[c]=(ag[c]||0)+o[c]; return `<div class="tot-row" style="grid-template-columns:minmax(150px,46%) 1fr 56px"><span>${lim?"Total (todas las familias)":"Total"}</span><span style="height:18px;display:flex;border-radius:4px;overflow:hidden">${CLASES.filter(c=>ag[c]).map(c=>`<span style="width:${(ag[c]/tot(ag)*100).toFixed(2)}%;background:${GCOL[c]}" title="${c}: ${nf(ag[c])}"></span>`).join("")}</span><span class="v">${nf(tot(ag))}</span></div>` })():'<div class="empty" style="padding:16px">Sin datos</div>');
     el.onmousemove=e=>{const r=e.target.closest(".hb"), sg=e.target.closest("[data-c]"); if(!r) return hideTip(); const k=decodeURIComponent(r.dataset.e), o=em.get(k);
       showTip(e, sg?`${k} · ${sg.dataset.c}: ${nf(o[sg.dataset.c])} de ${nf(tot(o))} (${pct(o[sg.dataset.c],tot(o))})`:`${k}: ${nf(tot(o))} materiales`)};
     el.onmouseleave=hideTip;
@@ -869,11 +872,11 @@ function renderGer(){
   $("gLeg").innerHTML=CLASES.filter(c=>GCL.has(c)).map(c=>`<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GCOL[c]};margin-right:4px"></i>${c}</span>`).join("");
   /* 3. cobertura */
   const B=[["Sin consumo (hay stock)",x=>x.cons<=0&&x.s>0,GCOL["Sin movimiento"]],["Menos de 1 mes",x=>x.cob!=null&&x.s>0&&x.cob<1],["1 a 3 meses",x=>x.cob!=null&&x.s>0&&x.cob>=1&&x.cob<=3],["3 a 6 meses",x=>x.cob>3&&x.cob<=6],["6 a 12 meses",x=>x.cob>6&&x.cob<=12],["12 a 24 meses",x=>x.cob>12&&x.cob<=24],["Más de 24 meses",x=>x.cob>24]];
-  gbars("gc3",B.map(([l,f,c])=>({l,v:sel.filter(x=>x.s>0&&f(x)).length,c:c||"#257de0",g:{l:"Cobertura: "+l,u:"sel",fn:x=>x.s>0&&f(x),sort:(a,b)=>(a.cob??1e12)-(b.cob??1e12)||b.s-a.s}})),nf,{l:"Total materiales con stock",v:sel.filter(x=>x.s>0).length});
+  gbars("gc3",B.map(([l,f,c])=>({l,v:sel.filter(x=>x.s>0&&f(x)).length,c:c||"#257de0",g:{l:"Cobertura: "+l,u:"sel",fn:x=>x.s>0&&f(x),sort:(a,b)=>(b.cob??1e12)-(a.cob??1e12)||b.s-a.s}})),nf,{l:"Total materiales con stock",v:sel.filter(x=>x.s>0).length});
   /* 4. consumo por mes */
   const keys=new Set(sel.map(x=>x.k)), ms=CONS.meses.slice(off), vals=ms.map((m,i)=>{let n=0; for(const k of keys){const e=CONS.map.get(k); if(e&&e.m[off+i]>0) n++} return n});
   const W=Math.max(ms.length*56,300), H=190, mx=Math.max(...vals,1), bw=Math.min(36,(W-20)/ms.length-10);
-  $("gc4").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-height:230px" role="img" aria-label="Materiales con consumo por mes">`+vals.map((v,i)=>{const h=(H-50)*v/mx, x=10+i*((W-20)/ms.length)+((W-20)/ms.length-bw)/2, on=GD&&GD.l==="Con consumo en "+mlab(ms[i]);
+  $("gc4").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-height:230px" role="img" aria-label="Materiales con consumo por mes">`+vals.map((v,i)=>i).sort((a,b)=>vals[b]-vals[a]||b-a).map((i,pos)=>{const v=vals[i], h=(H-50)*v/mx, x=10+pos*((W-20)/ms.length)+((W-20)/ms.length-bw)/2, on=GD&&GD.l==="Con consumo en "+mlab(ms[i]);
     return `<g data-i="${i}" style="cursor:pointer"><rect x="${x}" y="${H-30-h}" width="${bw}" height="${h}" rx="3" fill="${on?"#1b64be":"#257de0"}"${on?' stroke="#0b3d6b" stroke-width="2"':""}><title>${mlab(ms[i])}: ${nf(v)} materiales</title></rect><text x="${x+bw/2}" y="${H-34-h}" text-anchor="middle" font-size="11" fill="#444">${nf(v)}</text><text x="${x+bw/2}" y="${H-12}" text-anchor="middle" font-size="11" fill="#777">${mlab(ms[i])}</text></g>`}).join("")+`</svg><div class="tot-row" style="grid-template-columns:1fr auto"><span>Total materiales distintos con consumo en el período</span><span class="v">${nf([...keys].filter(k=>{const e=CONS.map.get(k); return e&&e.m.slice(off).some(v=>v>0)}).length)}</span></div>`;
   $("gc4").onclick=e=>{const g=e.target.closest("g[data-i]"); if(!g) return; const i=+g.dataset.i, gg={l:"Con consumo en "+mlab(ms[i]),u:"sel",fn:(x,c)=>{const e2=CONS.map.get(x.k); return !!e2&&e2.m[c.off+i]>0},sort:(a,b)=>((CONS.map.get(b.k)?.m[off+i])||0)-((CONS.map.get(a.k)?.m[off+i])||0)}; setGD(sameG(gg)?null:gg)};
   /* 5-8. top 10 (clic = ficha del material) */
@@ -1071,7 +1074,7 @@ async function exportarExcel(){
   try{ await cargarXLSX(); }catch(e){prog(e.message);return}
   const R=vis(), wb=XLSX.utils.book_new(), cols=a=>a.map(w=>({wch:w}));
   /* 1. Inventario filtrado */
-  const inv=R.map(r=>{const m=metaAlm(r);return {"Cód. SAP":r.codeSap,"Cód. interno":r.code,"Descripción":r.name,"Grupo de artículo":r.grupo,"Unidad":r.unidad,
+  const inv=[...R].sort((a,b)=>b.stock-a.stock).map(r=>{const m=metaAlm(r);return {"Cód. SAP":r.codeSap,"Cód. interno":r.code,"Descripción":r.name,"Grupo de artículo":r.grupo,"Unidad":r.unidad,
     "Empresa":r.sucursal,"Centro":r.centro,"Campamento":m.camp,"Tipo de almacén":m.tipo,"Almacén":r.bodega,"Stock":r.stock,"Precio USD":r.precio??"","Valor USD":r.valor??""}});
   let ws=XLSX.utils.json_to_sheet(inv); ws["!cols"]=cols([12,22,48,34,8,14,26,12,16,26,10,12,14]); ws["!autofilter"]={ref:ws["!ref"]}; XLSX.utils.book_append_sheet(wb,ws,"Inventario");
   /* 2. Resumen por almacen */
@@ -1083,7 +1086,8 @@ async function exportarExcel(){
   const bods=[...new Set(R.map(r=>r.bodega))].sort(), idx=new Map(bods.map((b,i)=>[b,i])), mat=new Map();
   for(const r of R){const x=mat.get(r.idItem)||mat.set(r.idItem,{c:r.codeSap,n:r.name,u:r.unidad,v:new Array(bods.length).fill(0)}).get(r.idItem); x.v[idx.get(r.bodega)]+=r.stock}
   const aoa=[["Cód. SAP","Descripción","Grupo de artículo","Unidad",...bods,"Total"]];
-  for(const x of [...mat.values()].sort((a,b)=>String(a.c).localeCompare(b.c))) aoa.push([x.c,x.n,grp(x.c),x.u,...x.v.map(v=>v||""),x.v.reduce((a,b)=>a+b,0)]);
+  const suma=x=>x.v.reduce((a,b)=>a+b,0);
+  for(const x of [...mat.values()].sort((a,b)=>suma(b)-suma(a))) aoa.push([x.c,x.n,grp(x.c),x.u,...x.v.map(v=>v||""),x.v.reduce((a,b)=>a+b,0)]);
   ws=XLSX.utils.aoa_to_sheet(aoa); ws["!cols"]=cols([12,48,34,8,...bods.map(()=>14),10]); ws["!freeze"]={xSplit:4,ySplit:1}; XLSX.utils.book_append_sheet(wb,ws,"Matriz material x almacén");
   /* 4. Comparacion (si hay dos almacenes elegidos) */
   const cmp=datosComp();
@@ -1197,7 +1201,7 @@ $("pBody").onclick=e=>{ const c=e.target.dataset.del; if(c==null) return; delete
 $("pQ").oninput=$("mQ").oninput=()=>renderDat();
 function renderDat(){
   if($("vDat").style.display==="none") return;
-  const nom=nombresItem(), q=norm($("pQ").value), L=Object.keys(M.precios).sort().filter(c=>!q||norm(c+" "+(nom.get(c)||"")).includes(q));
+  const nom=nombresItem(), q=norm($("pQ").value), L=Object.keys(M.precios).sort((a,b)=>M.precios[b]-M.precios[a]||a.localeCompare(b)).filter(c=>!q||norm(c+" "+(nom.get(c)||"")).includes(q));
   $("pBody").innerHTML=L.slice(0,300).map(c=>`<tr><td>${esc(c)}</td><td class="name">${esc(nom.get(c)||"")}</td><td>${esc(grp(c))}</td><td class="n">${usd(M.precios[c])}</td><td><button type="button" class="btn line" data-del="${esc(c)}">Quitar</button></td></tr>`).join("")||'<tr><td colspan="5">Sin precios asignados.</td></tr>';
   $("pCount").textContent=`${nf(L.length)} precios`+(L.length>300?" · se muestran 300":"");
   $("pLista").innerHTML=[...catalogoStock()].slice(0,3000).map(([c,n])=>`<option value="${esc(c)}">${esc(n||"")}</option>`).join("");
