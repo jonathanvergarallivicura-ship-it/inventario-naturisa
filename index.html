@@ -38,9 +38,32 @@ th.on::after{content:" ▲"}th.on.d::after{content:" ▼"}
 .foot button{padding:5px 10px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}
 #prog{display:none;background:#e8f1fb;border:1px solid #b9d4f0;color:#0b3d6b;padding:10px 14px;border-radius:8px;margin-bottom:12px}
 .empty{padding:40px;text-align:center;color:var(--mut)}
-nav.tabs{display:flex;gap:4px}
-nav.tabs button{background:transparent;color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:600;opacity:.8}
-nav.tabs button.on{background:#ffffff26;opacity:1}
+header{position:sticky;top:0;z-index:30}
+#burger{background:transparent;border:1px solid #ffffff55;border-radius:8px;width:42px;height:40px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;flex:none;padding:0}
+#burger span{display:block;width:20px;height:2px;background:#fff;border-radius:2px}
+#burger:hover{background:#ffffff26}
+#layout{display:flex;align-items:flex-start}
+#menu{width:230px;flex:none;position:sticky;top:var(--hh,78px);height:calc(100vh - var(--hh,78px));overflow:auto;background:#fff;border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:4px;transition:margin-left .2s,visibility .2s;z-index:25}
+#menu button{background:transparent;border:0;text-align:left;padding:11px 14px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--ink)}
+#menu button:hover{background:#f4f6fa}
+#menu button.on{background:var(--pri);color:#fff}
+body.menu-off #menu{margin-left:-230px;visibility:hidden}
+#content{flex:1;min-width:0}
+#veil{display:none}
+@media (max-width:900px){
+  #menu{position:fixed;left:0;box-shadow:0 8px 24px #0003}
+  body:not(.menu-off) #veil{display:block;position:fixed;inset:var(--hh,78px) 0 0 0;background:#0006;z-index:24}
+}
+#estado{margin-bottom:16px;padding:12px 16px}
+#estado .eh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#estado .eh .btn{margin-left:auto}
+#eEst{border-radius:999px;padding:3px 12px;font-size:12px;font-weight:600;background:#eef0f4;color:var(--mut)}
+#eEst.carga{background:#e8f1fb;color:#0b3d6b}#eEst.ok{background:#e3f4ea;color:var(--ok)}#eEst.mal{background:#fdecea;color:var(--bad)}
+#estado .eg{display:flex;gap:12px 40px;flex-wrap:wrap;margin-top:10px}
+#estado .eg span{display:block;color:var(--mut);font-size:12px}
+#estado .eg b{font-size:17px}
+#estado .eg small{display:block;color:var(--mut);font-size:12px}
+#dgo,#rgo,#ggo{display:none}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;margin-top:4px}
 .chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
 .chart h3{margin:0;font-size:15px}.chart p{margin:2px 0 12px;color:var(--mut);font-size:12px}
@@ -114,21 +137,38 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
 </form></div>
 
 <header>
+  <button type="button" id="burger" aria-label="Mostrar u ocultar el menú" aria-controls="menu" aria-expanded="true"><span></span><span></span><span></span></button>
   <div class="logo h" role="img" aria-label="Naturisa"></div>
   <div class="iso h" role="img" aria-label="ISAIAS" title="ISAIAS · Soporte inteligente para analítica e información estratégica"></div>
   <h1>Inventario <small id="who" style="font-weight:400;opacity:.85"></small></h1>
-  <nav class="tabs"><button id="tDash" class="on">Dashboard</button><button id="tCons">Consulta por bodega</button><button id="tComp">Comparar almacenes</button><button id="tRot">Rotación</button><button id="tGer">Resumen gerencial</button></nav>
   <button class="btn" id="xls">Exportar Excel</button>
   <button class="btn" id="csv">Exportar CSV</button>
   <button class="btn sec" id="out">Cerrar sesión</button>
 </header>
+<div id="layout">
+<nav id="menu" aria-label="Secciones">
+  <button type="button" id="tGer">Resumen gerencial</button>
+  <button type="button" id="tRot">Rotación</button>
+  <button type="button" id="tDash">Dashboard</button>
+  <button type="button" id="tCons">Consulta por bodega</button>
+  <button type="button" id="tComp">Comparar almacenes</button>
+</nav>
+<div id="veil"></div>
+<div id="content">
 <main>
+  <section class="chart" id="estado" aria-live="polite">
+    <div class="eh"><b>¿A qué fecha está el portal?</b><span id="eEst">Sin cargar</span><button type="button" class="btn pri" id="upd">Actualizar datos</button></div>
+    <div class="eg">
+      <div><span>Inventario (stock) actualizado al</span><b id="eInv">—</b><small id="eInvD"></small></div>
+      <div><span>Consumo incluido hasta</span><b id="eCon">—</b><small id="eConD"></small></div>
+    </div>
+  </section>
   <div id="prog"></div>
   <section class="chart" id="filtros"><div class="frow" id="frow"></div>
     <div class="fsum" id="fsum">Carga el inventario para usar los filtros.</div></section>
   <div id="vDash">
     <div class="bar"><button class="btn pri" id="dgo">Cargar inventario completo</button>
-      <span id="dinfo" style="color:var(--mut)">Consulta el stock de todas las bodegas (tarda unos minutos).</span></div>
+      <span id="dinfo" style="color:var(--mut)">El stock de todas las bodegas se carga solo al ingresar (tarda unos minutos).</span></div>
     <section class="kpis">
       <div class="kpi click" id="kd1"><b id="d1">–</b><span>Materiales con stock</span></div>
       <div class="kpi click" id="kd2"><b id="d2">–</b><span>Bodegas con stock</span></div>
@@ -161,7 +201,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
       <div class="kpi"><b id="p4">–</b><span>Con cantidades distintas</span></div>
     </section>
     <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Und.</th><th class="n" id="thA">A</th><th class="n" id="thB">B</th><th class="n">Diferencia (A − B)</th></tr></thead><tbody id="cBody"></tbody><tfoot id="cFoot"></tfoot></table>
-    <div id="cEmpty" class="empty">Primero carga el inventario completo en el Dashboard.</div></div>
+    <div id="cEmpty" class="empty">Esperando el inventario. Se carga solo al ingresar; si falló, pulsa «Actualizar datos».</div></div>
     <div class="foot"><span id="cCount"></span></div>
   </div>
   <div id="vRot" style="display:none">
@@ -178,7 +218,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
       <div class="kpi"><b id="r5">–</b><span>Con consumo y sin stock</span></div>
     </section>
     <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Und.</th><th>Empresa</th><th class="n">Stock</th><th class="n" id="rhC">Consumo</th><th class="n" title="Consumo total del período dividido entre los meses: es un promedio, por eso puede tener decimales">Promedio mensual</th><th class="n">Rotación anual (veces)</th><th class="n">Días de inventario</th><th>Clase</th></tr></thead><tbody id="rBody"></tbody><tfoot id="rFoot"></tfoot></table>
-    <div id="rEmpty" class="empty">Primero carga el inventario completo en el Dashboard.</div></div>
+    <div id="rEmpty" class="empty">Esperando el inventario. Se carga solo al ingresar; si falló, pulsa «Actualizar datos».</div></div>
     <div class="foot"><span id="rCount"></span></div>
     <p class="hint">Consumo = salidas de SAP por empresa: movimiento 261 (a orden) y, en repuestos 13… y 14…, también 201 (a centro de costo). Validado contra MB51: noviembre coincide en el 99,9 % de los repuestos y el SKU 13011184 cuadra exacto con SAP en el año (1.300). El «Promedio mensual» es consumo ÷ meses, por eso puede tener decimales; el consumo total sí es el de SAP. Para los códigos 15… el servicio no suma el 201, así que su consumo puede quedar corto. Solo incluye los materiales del catálogo de existencias (13…, 14…, 15…), no insumos ni producto terminado. Clases por cobertura (stock ÷ consumo mensual): Alta ≤ 3 meses, Media 3–12, Baja &gt; 12, Sin movimiento = hay stock y ningún consumo en el período. El stock es el de hoy, no un promedio del período. Sin valorización.</p>
   </div>
@@ -186,7 +226,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
     <div class="bar"><button class="btn pri" id="ggo">Cargar inventario y consumo</button>
       <select id="gN"><option value="1">Solo el mes en curso (parcial)</option><option value="3" selected>Últimos 3 meses (incl. el en curso)</option><option value="6">Últimos 6 meses (incl. el en curso)</option><option value="12">Todo el período (ene-26 a hoy)</option></select>
       <span id="ginfo" style="color:var(--mut);font-size:12px"></span></div>
-    <div id="gEmpty" class="empty">Pulsa «Cargar inventario y consumo» para armar el resumen.</div>
+    <div id="gEmpty" class="empty">El resumen aparece cuando terminen las cargas.</div>
     <div id="gBody" style="display:none">
       <section class="chart" style="margin-bottom:14px">
         <div class="gf" id="gfCl"></div><div class="gf" id="gfSt"></div><div class="gf"><b>Tipo y familia:</b>
@@ -227,7 +267,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
   <div id="vCons" style="display:none">
   <div class="bar">
     <select id="fb"></select>
-    <button class="btn pri" id="go">Consultar</button>
+    <button class="btn pri" id="go" title="Vuelve a consultar en SAP el stock de la bodega elegida">Actualizar esta bodega</button>
   </div>
   <section class="kpis">
     <div class="kpi"><b id="k1">0</b><span>Materiales con stock</span></div>
@@ -236,11 +276,13 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
     <div class="kpi"><b id="k4">–</b><span id="k4t">Corte</span></div>
   </section>
   <div class="card"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody><tfoot id="tFoot"></tfoot></table>
-  <div id="empty" class="empty">Elige una bodega y pulsa «Consultar».</div></div>
+  <div id="empty" class="empty">El stock aparece cuando termine de cargar el inventario.</div></div>
   <div class="foot"><span id="count"></span><span><button id="prev">‹</button> <span id="pg"></span> <button id="next">›</button></span></div>
   </div>
 </main>
 <footer class="pie"><span class="logo f" role="img" aria-label="Naturisa"></span><span class="iso f" role="img" aria-label="ISAIAS"></span>ISAIAS · Soporte inteligente para analítica e información estratégica · Naturisa, desde 1987</footer>
+</div>
+</div>
 <div id="tip"></div>
 <script>
 /* CONFIG: pon aqui la URL de TU Worker. El destino queda fijo; no se acepta por la URL. */
@@ -252,6 +294,8 @@ const $=id=>document.getElementById(id);
 const norm=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const tok=()=>sessionStorage.getItem("nat_token");
 let ITEMS=null, WH=[], rows=[], sortK="name", sortD=1, page=1, corte=null;
+/* SES cambia al cerrar sesion: una carga vieja que termine despues no puede escribir datos */
+let SES=0, CARGANDO=false, PASO="", INCOMP=[], ERRINV=false, CBOD=null; const REFB=new Map();
 const COLS=[["codeSap","Cód. SAP"],["name","Descripción"],["unidad","Und."],["sucursal","Empresa"],["bodega","Bodega"],["stock","Stock",1]];
 const PS=50;
 
@@ -273,7 +317,7 @@ async function api(path,{method="GET",params,body}={}){
   if(!r.ok) throw new Error("Error "+r.status);
   return r.json();
 }
-function logout(m){sessionStorage.clear();ITEMS=null;rows=[];$("login").style.display="flex";$("msg").textContent=m||"";$("p").value="";}
+function logout(m){SES++;CARGANDO=false;PASO="";INCOMP=[];ERRINV=false;CBOD=null;REFB.clear();CONS=null;corte=null;V=null;WH=[];sessionStorage.clear();ITEMS=null;rows=[];poblarFiltros();aplicarFiltros();prog("");pintarEstado();$("login").style.display="flex";$("msg").textContent=m||"";$("p").value="";}
 $("out").onclick=()=>logout();
 
 $("lf").onsubmit=async e=>{e.preventDefault();$("lb").disabled=true;$("msg").textContent="";
@@ -293,13 +337,14 @@ function prog(t){const p=$("prog");p.style.display=t?"block":"none";p.textConten
 
 async function start(){
   $("login").style.display="none";$("who").textContent="· "+(sessionStorage.getItem("nat_name")||"");
-  await cargarCatalogo();
+  await cargarTodo();
 }
 /* Tipos de almacen donde se encontro stock real (3 insumos, 4 mat/rep, 7 equipos, 9 dep. medico, 12 transito, 14 ext.) */
 const TIPOS_ALM=[3,4,7,9,12,14];
 let MODO_REDUCIDO=false, FALLAS=[];
 function pintarBodegas(){
-  $("fb").innerHTML='<option value="">Elige una bodega…</option><option value="*">TODAS (lento)</option>'+
+  CBOD=null;
+  $("fb").innerHTML='<option value="">Todas las bodegas</option>'+
     WH.map(x=>`<option value="${x.idWarehouse}">${x.code} · ${x.name||""}</option>`).join("");
 }
 /* si la sesion quedo en modo reducido (el Worker aun no tenia /warehouse), se reintenta la deteccion completa */
@@ -324,8 +369,7 @@ async function cargarCatalogo(){
     if(e.message==="SINACCESO"){ITEMS=null;logout(SIN_ACCESO);return}
     prog("No se pudieron determinar los almacenes: "+e.message);return}
   pintarBodegas();
-  prog(`Catálogo listo: ${ITEMS.length.toLocaleString("es-EC")} materiales, ${WH.length} bodegas con stock`+(MODO_REDUCIDO?" (modo reducido: faltan almacenes fuera del mapa del portal)":"")+".");
-  setTimeout(()=>prog(""),6000);
+  prog("");
 }
 /* Detecta que almacenes tienen stock: muestra de materiales contra cada almacen candidato (UN almacen por consulta) */
 async function descubrirAlmacenes(){
@@ -379,14 +423,51 @@ async function traerStock(sel,conc,onProg){
 }
 const fmtP=(a,b)=>`Consultando stock… ${a.toLocaleString("es-EC")} / ${b.toLocaleString("es-EC")}`;
 
+/* Consulta por bodega: refresca en SAP solo esa bodega y la integra al inventario cargado (no borra las demas) */
 $("go").onclick=async()=>{
-  const sel=$("fb").value; if(!sel||!ITEMS) return;
-  $("go").disabled=true; try{ await reintentarAlmacenes(); }catch(e){} const prev=rows; /* se conservan los datos anteriores hasta que la nueva carga termine */
-  try{ rows=await traerStock(sel,2,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog("");
-    if(FALLAS.length){ const u=[...new Set(FALLAS)].join(", "); prog("ATENCIÓN: faltaron "+FALLAS.length+" lotes (almacenes: "+u+"). Los datos están INCOMPLETOS. Pulsa de nuevo «Cargar inventario completo».") } }
-  catch(e){prog("Error: "+e.message); rows=prev}
-  $("go").disabled=false; page=1; V=null; DF=null; $("det").style.display="none"; poblarFiltros(); if(rows.length&&corte)renderDash(); render();
+  const sel=$("fb").value; if(!sel||!ITEMS||CARGANDO||!rows.length) return;
+  const w=WH.find(x=>String(x.idWarehouse)===sel); if(!w) return;
+  const s=SES, label=`${w.code} ${w.name||""}`.trim();
+  CARGANDO=true; pintarEstado();
+  try{ const nuevas=await traerStock(sel,2,(a,b)=>prog(fmtP(a,b))); if(s!==SES) return;
+    if(FALLAS.length) prog("No se pudo actualizar la bodega "+w.code+": se mantienen los datos anteriores.");
+    else { rows=rows.filter(r=>r.bodega!==label).concat(nuevas); REFB.set(label,new Date()); prog(""); poblarFiltros(); } }
+  catch(e){ if(s===SES) prog("Error: "+e.message) }
+  if(s!==SES) return;
+  CARGANDO=false; CBOD=label; aplicarFiltros(); pintarEstado();
 };
+$("fb").onchange=()=>{ const w=WH.find(x=>String(x.idWarehouse)===$("fb").value); CBOD=w?`${w.code} ${w.name||""}`.trim():null; page=1; render() };
+
+/* ===== CARGA AUTOMATICA: catalogo y bodegas, consumo, inventario ===== */
+const fechaL=d=>d.toLocaleDateString("es-EC",{day:"numeric",month:"long",year:"numeric"});
+const horaL=d=>d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"});
+function pintarEstado(){
+  const e=$("eEst"); let cls="", txt="Sin cargar";
+  if(CARGANDO){ cls="carga"; txt="Cargando… "+PASO }
+  else if(ERRINV||INCOMP.length){ cls="mal"; txt=INCOMP.length?"Datos incompletos":"Falló la actualización del inventario" }
+  else if(rows.length&&CONS){ cls="ok"; txt="Actualizado" }
+  else if(ITEMS){ cls="mal"; txt=rows.length?"Falta el consumo":"Faltan datos" }
+  e.className=cls; e.textContent=txt;
+  $("eInv").textContent=corte?`${fechaL(corte)}, ${horaL(corte)}`:CARGANDO?"Cargando…":"—";
+  $("eInvD").textContent=!corte?"":INCOMP.length?"Faltan datos de: "+INCOMP.join(", "):`${nf(new Set(rows.map(r=>r.bodega)).size)} bodegas · ${nf(new Set(rows.map(r=>r.idItem)).size)} materiales con stock`+(MODO_REDUCIDO?" · modo reducido: pueden faltar bodegas":"");
+  const m=CONS&&CONS.meses[CONS.meses.length-1];
+  $("eCon").textContent=m?fechaL(new Date(m.y,m.m-1,m.dias)):CARGANDO?"Cargando…":"—";
+  $("eConD").textContent=m?`Desde enero de 2026 · consultado el ${fechaL(CONSTS)}, ${horaL(CONSTS)}`:"";
+  $("upd").disabled=CARGANDO; $("go").disabled=CARGANDO;
+}
+async function cargarTodo(){
+  if(CARGANDO) return;
+  const s=SES; CARGANDO=true; PASO="catálogo y bodegas (1 de 3)"; pintarEstado();
+  try{
+    await cargarCatalogo(); if(s!==SES||!ITEMS) return;
+    if(!WH.length){ await descubrirAlmacenes(); if(s!==SES) return; pintarBodegas(); }
+    if(!WH.length) throw new Error("No se detectaron bodegas con stock");
+    PASO="consumo (2 de 3)"; pintarEstado(); await $("rgo").onclick(); if(s!==SES) return;
+    PASO="inventario (3 de 3), tarda unos minutos"; pintarEstado(); await $("dgo").onclick();
+  }catch(e){ if(s===SES){ ERRINV=true; prog("Error: "+e.message) } }
+  finally{ if(s===SES){ CARGANDO=false; PASO=""; aplicarFiltros(); pintarEstado(); } }
+}
+$("upd").onclick=()=>cargarTodo();
 
 /* ===== DASHBOARD ===== */
 const tip=$("tip");
@@ -458,9 +539,11 @@ function renderDash(){
 }
 $("dgo").onclick=async()=>{
   if(!ITEMS){prog("Espera a que termine de cargar el catálogo.");return}
-  $("dgo").disabled=true;
-  try{ await reintentarAlmacenes(); rows=await traerStock("*",3,(a,b)=>prog(fmtP(a,b))); corte=new Date(); prog(""); DF=null; $("det").style.display="none"; V=null; poblarFiltros(); renderDash(); page=1; render(); }
-  catch(e){prog("Error: "+e.message)}
+  const s=SES; $("dgo").disabled=true;
+  try{ await reintentarAlmacenes(); const nuevas=await traerStock("*",3,(a,b)=>{ if(s===SES) prog(fmtP(a,b)) }); if(s===SES){
+    rows=nuevas; corte=new Date(); ERRINV=false; INCOMP=[...new Set(FALLAS)]; REFB.clear(); DF=null; $("det").style.display="none"; V=null; poblarFiltros(); renderDash(); page=1; render();
+    prog(INCOMP.length?"ATENCIÓN: faltaron "+FALLAS.length+" lotes (almacenes: "+INCOMP.join(", ")+"). Los datos están INCOMPLETOS. Pulsa «Actualizar datos».":""); } }
+  catch(e){ if(s===SES){ ERRINV=true; prog("Error: "+e.message) } }
   $("dgo").disabled=false;
 };
 function vista(n){
@@ -468,7 +551,18 @@ function vista(n){
     $(id).style.display=k===n?"":"none"; $(t).classList.toggle("on",k===n)}
   $("csv").style.display=n==="cons"?"":"none"; if(n==="comp") renderComp(); if(n==="rot") renderRot(); if(n==="ger") renderGer();
 }
-$("tDash").onclick=()=>vista("dash"); $("tCons").onclick=()=>vista("cons"); $("tComp").onclick=()=>vista("comp"); $("tRot").onclick=()=>vista("rot"); $("tGer").onclick=()=>vista("ger"); vista("dash");
+$("tDash").onclick=()=>vista("dash"); $("tCons").onclick=()=>vista("cons"); $("tComp").onclick=()=>vista("comp"); $("tRot").onclick=()=>vista("rot"); $("tGer").onclick=()=>vista("ger");
+
+/* menu lateral (hamburguesa): se recuerda abierto/cerrado; en pantallas angostas va encima y se cierra al elegir */
+const angosto=()=>matchMedia("(max-width:900px)").matches;
+function menu(abierto,guardar){ document.body.classList.toggle("menu-off",!abierto); $("burger").setAttribute("aria-expanded",abierto);
+  if(guardar&&!angosto()) localStorage.setItem("nat_menu",abierto?"1":"0"); }
+$("burger").onclick=()=>menu(document.body.classList.contains("menu-off"),true);
+$("veil").onclick=()=>menu(false);
+$("menu").addEventListener("click",e=>{ if(e.target.closest("button")){ if(angosto()) menu(false); scrollTo(0,0) } });
+addEventListener("keydown",e=>{ if(e.key==="Escape"&&angosto()) menu(false) });
+menu(!angosto()&&localStorage.getItem("nat_menu")!=="0");
+new ResizeObserver(()=>document.documentElement.style.setProperty("--hh",document.querySelector("header").offsetHeight+"px")).observe(document.querySelector("header"));
 
 /* ===== ROTACION (consumo por empresa desde reports/in_out_items + stock actual) ===== */
 const EMP_ID={aquanaturisa:1,rionilo:2,naturisa:3,nortematex:4,natubio:5}, EMP_NOM={1:"Aquanaturisa",2:"Rio Nilo",3:"Naturisa",4:"Nortematex",5:"Natubio"};
@@ -500,12 +594,13 @@ function armarConsumo(meses,listas){
 let CONSTS=null;
 $("rgo").onclick=async()=>{
   const meses=mesesCompletos(); if(!meses.length){prog("Aún no hay meses con datos.");return}
-  $("rgo").disabled=true; const listas=new Array(meses.length), fallos=[]; let sig=0,hechos=0;
+  const s=SES; $("rgo").disabled=true; const listas=new Array(meses.length), fallos=[]; let sig=0,hechos=0;
   async function w(){ while(sig<meses.length){ const i=sig++, mm=meses[i];
     try{ listas[i]=(await api("/reports/in_out_items",{params:{startDate:`${mm.y}-${p2(mm.m)}-01`,endDate:`${mm.y}-${p2(mm.m)}-${p2(mm.dias)}`}})).data||[]; }
     catch(e){ if(e.message==="SINACCESO"||e.message==="401") throw e; fallos.push(`${mm.y}-${p2(mm.m)}`+(e.message==="Error 404"?" (el Worker aún no tiene la ruta /reports/in_out_items)":" ("+e.message+")")) }
     prog(`Consultando consumo… ${++hechos} / ${meses.length} meses`)}}
   try{ await Promise.all([w(),w()]);
+    if(s!==SES){ $("rgo").disabled=false; return }
     if(fallos.length){ CONS=null; prog("No se cargó el consumo completo; faltan: "+fallos.join(", ")+". No se calcula rotación con datos incompletos.") }
     else { CONS=armarConsumo(meses,listas); CONSTS=new Date(); prog(""); }
   }catch(e){ CONS=null; prog("Error: "+e.message) }
@@ -537,9 +632,9 @@ function renderRot(){
   const E=$("rEmpty"), B=$("rBody"); if(!E) return;
   const kp=(a,b,c,d,e)=>{for(const [i,v] of [["r1",a],["r2",b],["r3",c],["r4",d],["r5",e]]) $(i).textContent=v};
   if(!rows.length||!CONS){ B.innerHTML=""; E.style.display="block"; ROT=null; kp("–","–","–","–","–"); $("rCount").textContent="";
-    E.textContent=!rows.length?"Primero carga el inventario completo en el Dashboard.":"Pulsa «Cargar consumo» para traer el consumo desde enero de 2026 hasta hoy."; return }
+    E.textContent=!rows.length?"Esperando el inventario. Se carga solo al ingresar; si falló, pulsa «Actualizar datos».":"Falta el consumo: si no se está cargando, pulsa «Actualizar datos»."; return }
   if(!rows.some(r=>empId(r.sucursal))){ B.innerHTML=""; E.style.display="block"; ROT=null; kp("–","–","–","–","–"); $("rCount").textContent="";
-    E.textContent="El inventario cargado no trae la empresa de cada almacén (sesión en modo reducido). Pulsa «Cargar inventario completo» otra vez en el Dashboard, o cierra sesión y vuelve a entrar."; return }
+    E.textContent="El inventario cargado no trae la empresa de cada almacén (sesión en modo reducido). Pulsa «Actualizar datos», o cierra sesión y vuelve a entrar."; return }
   const R=calcRot(), o=$("rO").value;
   $("rhC").textContent=`Consumo ${R.dias} días`;
   $("rinfo").textContent=`Consumo de ${perTxt(R)}. Stock: el de hoy.`;
@@ -652,7 +747,7 @@ function renderGer(){
   const E=$("gEmpty"), C=$("gBody"); if(!E||$("vGer").style.display==="none") return;
   const ok=rows.length&&CONS&&rows.some(r=>empId(r.sucursal));
   C.style.display=ok?"":"none"; E.style.display=ok?"none":"block";
-  if(!ok){ E.textContent=!rows.length?"Pulsa «Cargar inventario y consumo» para armar el resumen (el inventario tarda unos minutos).":!CONS?"Falta cargar el consumo: pulsa «Cargar inventario y consumo».":"El inventario cargado no trae la empresa de cada almacén (modo reducido). Cierra sesión y vuelve a entrar."; return }
+  if(!ok){ E.textContent=!rows.length?"El resumen aparece cuando termine de cargar el inventario (tarda unos minutos).":!CONS?"Falta el consumo: si no se está cargando, pulsa «Actualizar datos».":"El inventario cargado no trae la empresa de cada almacén (modo reducido). Cierra sesión y vuelve a entrar."; return }
   $("rN").value=$("gN").value; const R=calcRot(true), base0=R.filas, off=CONS.meses.length-R.N;
   if(!FAMS.tried) cargarFam();
   for(const x of base0){ const f=famDe(x.c); x.fam=f.g; x.tipo=f.t }
@@ -692,7 +787,7 @@ function renderGer(){
   const hc=e=>{const r=e.target.closest("[data-c]"); if(!r) return; const g=hg(r.dataset.c); setGD(sameG(g)?null:g)};
   $("gHd").onclick=hc; $("gHt").onclick=hc;
   Object.keys(KG).forEach(id=>$(id).classList.toggle("sel",sameG(KG[id])));
-  const m0=CONS.meses[off], m1=CONS.meses[CONS.meses.length-1]; $("ginfo").textContent=`Consumo de ${perTxt(R)}, cargado a las ${hh(CONSTS)} (el mes en curso cuenta solo los días transcurridos; * = parcial). Stock: el de hoy, cargado a las ${hh(corte)}.`;
+  const m0=CONS.meses[off], m1=CONS.meses[CONS.meses.length-1]; $("ginfo").textContent=`Consumo de ${perTxt(R)}, cargado a las ${hh(CONSTS)} (el mes en curso cuenta solo los días transcurridos; * = parcial). Stock: el de hoy, cargado a las ${hh(corte)}`;
   /* 1. distribucion */
   gbars("gc1",CLASES.filter(c=>GCL.has(c)).map(c=>({l:c+" ("+GDES[c]+")",v:cnt(c),c:GCOL[c],t:`${c}: ${nf(cnt(c))} materiales (${pct(cnt(c),base.length)})`,g:{l:"Estatus: "+c,u:"base",fn:x=>x.cl===c,sort:(a,b)=>b.cons-a.cons||b.s-a.s}})),nf,{l:"Total materiales",v:base.length});
   /* 2 y 9. barras apiladas por empresa y por familia */
@@ -872,7 +967,7 @@ function datosComp(){
 function renderComp(){
   const d=rows.length?datosComp():null, body=$("cBody"), E=$("cEmpty");
   if(!d){ body.innerHTML=""; E.style.display="block";
-    E.textContent=!rows.length?"Primero carga el inventario completo en el Dashboard.":($("cA").value&&$("cA").value===$("cB").value?"Elige dos almacenes distintos.":"Elige el almacén A y el almacén B.");
+    E.textContent=!rows.length?"Esperando el inventario. Se carga solo al ingresar; si falló, pulsa «Actualizar datos».":($("cA").value&&$("cA").value===$("cB").value?"Elige dos almacenes distintos.":"Elige el almacén A y el almacén B.");
     for(const i of ["p1","p2","p3","p4"]) $(i).textContent="–"; $("cCount").textContent=""; $("thA").textContent="A"; $("thB").textContent="B"; return }
   const m=$("cM").value;
   const lista=d.out.filter(x=>m==="all"||(m==="dif"&&x.dif!==0)||(m==="a"&&x.enA&&!x.enB)||(m==="b"&&x.enB&&!x.enA)||(m==="ambos"&&x.enA&&x.enB));
@@ -949,7 +1044,7 @@ async function exportarExcel(){
 $("xls").onclick=exportarExcel;
 
 function filtered(){
-  const r=vis().slice();
+  const r=CBOD?vis().filter(x=>x.bodega===CBOD):vis().slice();
   r.sort((a,b)=>{const A=a[sortK],B=b[sortK];
     return (typeof A==="number"&&typeof B==="number"?A-B:String(A??"").localeCompare(String(B??""),"es",{numeric:true}))*sortD});
   return r}
@@ -962,7 +1057,7 @@ function render(){
   $("k1").textContent=new Set(r.map(x=>x.codeSap)).size.toLocaleString("es-EC");
   $("k2").textContent=r.reduce((a,x)=>a+x.stock,0).toLocaleString("es-EC");
   $("k3").textContent=new Set(r.map(x=>x.bodega)).size;
-  $("k4").textContent=corte?corte.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"}):"–";
+  { const c=(CBOD&&REFB.get(CBOD))||corte; $("k4").textContent=c?horaL(c):"–"; }
   $("tFoot").innerHTML=r.length?`<tr><td>Total</td><td>${new Set(r.map(x=>x.codeSap)).size.toLocaleString("es-EC")} materiales · ${r.length.toLocaleString("es-EC")} registros</td><td></td><td></td><td>${new Set(r.map(x=>x.bodega)).size} bodegas</td><td class="n">${r.reduce((a,x)=>a+x.stock,0).toLocaleString("es-EC")}</td></tr>`:"";
   $("count").textContent=r.length.toLocaleString("es-EC")+" registros";$("pg").textContent=page+" / "+tp;
   $("prev").disabled=page<=1;$("next").disabled=page>=tp}
@@ -973,6 +1068,8 @@ $("head").onclick=e=>{const k=e.target.dataset.k;if(!k)return;sortD=sortK===k?-s
 $("prev").onclick=()=>{page--;render()};$("next").onclick=()=>{page++;render()};$("csv").onclick=csv;
 construirFiltros();
 render();
+vista("ger");
+pintarEstado();
 if(tok()) start();
 </script>
 </body>
