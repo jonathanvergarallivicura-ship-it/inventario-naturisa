@@ -177,6 +177,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
       <div class="kpi"><b id="d5">–</b><span id="d5t">Valor del inventario (USD)</span></div>
     </section>
     <div class="grid2">
+      <div class="chart"><h3>Valor del inventario por centro (USD)</h3><p>Stock × precio de cada centro. Los materiales en valor 0 no suman.</p><div id="c5"></div></div>
       <div class="chart"><h3>Materiales con stock por bodega</h3><p>Cantidad de materiales distintos con existencias &gt; 0. Top 15.</p><div id="c1"></div></div>
       <div class="chart"><h3>Materiales con mayor stock</h3><p>Unidades sumadas de todas las bodegas, en la unidad propia de cada material. Top 15.</p><div id="c2"></div></div>
       <div class="chart"><h3>Dispersión de materiales</h3><p>En cuántas bodegas distintas hay stock de cada material.</p><div id="c3"></div></div>
@@ -268,17 +269,25 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
   </div>
   <div id="vDat" style="display:none">
     <section class="chart dcard"><h3>Actualizar centros, almacenes y precios con plantilla</h3>
-      <p>1. Descarga la plantilla (ya viene llena con lo que hay hoy). 2. Edítala en Excel. 3. Súbela. También puedes subir tal cual el export de SAP con las columnas Centro, Almacen y Denom.almacén.</p>
+      <p>1. Descarga la plantilla (ya viene llena con lo que hay hoy). 2. Edítala en Excel. 3. Súbela. También puedes subir tal cual el export de SAP de almacenes (Centro, Almacen, Denom.almacén) y el de precios (Material, Centro, Precio; por ejemplo PRECIOS.xlsx).</p>
+      <p id="sapInfo" style="font-weight:600"></p>
       <div class="bar"><button type="button" class="btn pri" id="dTpl">Descargar plantilla</button>
         <label class="btn line">Subir archivo Excel<input type="file" id="dFile" accept=".xlsx,.xls" hidden></label>
         <button type="button" class="btn line" id="dReset">Quitar lo subido (centros y almacenes)</button></div>
       <div id="dMsg"></div>
       <p class="hint">Lo que subes y los precios se guardan solo en <b>este navegador y este computador</b>: otras personas no los ven. No se publican en internet ni se envían a SAP.</p></section>
-    <section class="chart dcard"><h3>Asignar precio a un código</h3><p>Precio unitario en USD, en la unidad del material.</p>
+    <section class="chart dcard"><h3>Valorización por centro</h3><p>Stock de hoy × precio unitario del material en ese centro.</p>
+      <div class="bar"><button type="button" class="btn pri" id="vXls">Descargar valorización (Excel)</button></div>
+      <div class="card"><table><thead><tr><th>Centro</th><th class="n">Items con precio</th><th class="n">Items en valor 0</th><th class="n">Valor USD</th></tr></thead><tbody id="vBody"></tbody><tfoot id="vFoot"></tfoot></table></div></section>
+    <section class="chart dcard"><h3>Items con stock en valor 0 (sin precio)</h3><p id="zRes">Aparecen cuando termine de cargar el inventario.</p>
+      <div class="bar"><input type="search" id="zQ" placeholder="Buscar código, descripción, grupo o centro…"><button type="button" class="btn pri" id="zXls">Descargar lista (Excel)</button></div>
+      <div class="card"><table><thead><tr><th>Centro</th><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th>Und.</th><th class="n">Stock</th></tr></thead><tbody id="zBody"></tbody></table></div><p class="hint" id="zCount"></p></section>
+    <section class="chart dcard"><h3>Asignar precio a un código</h3><p>Precio unitario en USD, en la unidad del material. Un precio puesto aquí reemplaza al de SAP.</p>
       <form class="bar" id="pForm"><input id="pCod" placeholder="Cód. SAP" list="pLista" required><datalist id="pLista"></datalist>
+        <select id="pCen"><option value="">Todos los centros</option></select>
         <input id="pVal" type="number" min="0" step="any" placeholder="Precio USD" required><button class="btn pri">Guardar precio</button><span id="pDesc" style="color:var(--mut);font-size:12px"></span></form></section>
-    <section class="chart dcard"><h3>Precios asignados</h3><div class="bar"><input type="search" id="pQ" placeholder="Buscar código o descripción…"><button type="button" class="btn line" id="pBorrar">Borrar todos los precios</button></div>
-      <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th class="n">Precio USD</th><th></th></tr></thead><tbody id="pBody"></tbody></table></div><p class="hint" id="pCount"></p></section>
+    <section class="chart dcard"><h3>Precios puestos a mano</h3><div class="bar"><input type="search" id="pQ" placeholder="Buscar código o descripción…"><button type="button" class="btn line" id="pBorrar">Borrar todos los precios</button></div>
+      <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th>Centro</th><th class="n">Precio USD</th><th></th></tr></thead><tbody id="pBody"></tbody></table></div><p class="hint" id="pCount"></p></section>
     <section class="chart dcard"><h3>Centros y almacenes identificados</h3><div class="bar"><input type="search" id="mQ" placeholder="Buscar centro, almacén o nombre…"></div>
       <div class="card"><table><thead><tr><th>Centro</th><th>Nombre del centro</th><th>Almacén</th><th>Denominación</th></tr></thead><tbody id="mBody"></tbody></table></div><p class="hint" id="mCount"></p></section>
   </div>
@@ -319,7 +328,7 @@ const COLS=[["codeSap","Cód. SAP"],["name","Descripción"],["grupo","Grupo de a
 const MKEY="nat_maestro_v1";
 const CENTROS_BASE={"1000":"NATURISA","1100":"NATURISA Import.","2000":"RIO NILO","2100":"RIO NILO Import.","3000":"AQUANATURISA","3100":"AQUANATURISA Import.","4000":"NORTEMATEX","4100":"NORTEMATEX Import.","5000":"NATUBIO","5100":"NATUBIO Import.","6000":"GRUPO GRANMAR","6100":"GRUPO GRANMAR Import."};
 const IMPORT_ALM={NM12:"1100",RM12:"2100",AM12:"3100"}, CENTRO_EMP={naturisa:"1",rionilo:"2",aquanaturisa:"3",nortematex:"4",natubio:"5"};
-const maestroVacio=()=>({centros:{},alm:[],camp:{},precios:{},fecha:null});
+const maestroVacio=()=>({centros:{},alm:[],camp:{},precios:{},sap:{},sapInfo:null,fecha:null});
 let M=maestroVacio(); try{ M={...M,...JSON.parse(localStorage.getItem(MKEY)||"{}")} }catch(e){}
 let ALMX=null; /* indice por codigo de almacen */
 function guardarMaestro(){ ALMX=null; try{ localStorage.setItem(MKEY,JSON.stringify(M)); return true }catch(e){ return false } }
@@ -336,14 +345,15 @@ function datosAlm(code,nombre,emp){
   const dup=new Set(WH.filter(w=>w.code===code).map(w=>w.companyName)).size>1;
   return {centro,bodega:`${code} ${(m&&m.d)||nombre||""}`.trim()+(dup&&centro?` [${centro}]`:"")};
 }
+function precioDe(cod,cen){ return M.precios[cod+"|"+cen]??M.precios[cod]??M.sap[cod+"|"+cen]??null }
 function etiquetar(lista){ /* pone centro, nombre de bodega, precio y valor en cada fila */
   const memo=new Map();
   for(const r of lista){ const k=r.wid+"|"+r.sucursal; let a=memo.get(k); if(!a) memo.set(k,a=datosAlm(r.wcode,r.wname,r.sucursal));
-    r.centro=centroLbl(a.centro); r.bodega=a.bodega; delete r._m;
-    const p=M.precios[String(r.codeSap)]; r.precio=p??null; r.valor=p==null?null:p*r.stock; r.grupo=grp(r.codeSap); }
+    r.cen=a.centro; r.centro=centroLbl(a.centro); r.bodega=a.bodega; delete r._m;
+    const p=precioDe(String(r.codeSap),a.centro); r.precio=p; r.valor=p==null?null:p*r.stock; r.grupo=grp(r.codeSap); }
   return lista;
 }
-const valorDe=l=>{ const c=l.filter(x=>M.precios[x.c]!=null); return c.length?usd(c.reduce((t,x)=>t+x.s*M.precios[x.c],0)):"—" };
+const valorDe=l=>{ const c=l.filter(x=>x.val!=null); return c.length?usd(c.reduce((t,x)=>t+x.val,0)):"—" };
 const usd=v=>v==null?"—":v.toLocaleString("es-EC",{style:"currency",currency:"USD"});
 const PS=50;
 
@@ -581,6 +591,8 @@ function renderDash(){
   set("d1",nf(mat.size)); set("d2",bod.size); set("d3",nf(R.length));
   set("d4",nf([...mat.values()].filter(s=>s.size===1).length));
   [["kd1","m"],["kd2","b"],["kd3","r"],["kd4","1"]].forEach(([id,v])=>$(id).classList.toggle("sel",!!DF&&DF.v===v&&(DF.t==="todos"||DF.t==="unica")));
+  { const pc=new Map(); for(const r of R) if(r.valor!=null) pc.set(r.centro,(pc.get(r.centro)||0)+r.valor);
+    bars("c5",[...pc].map(([l,v])=>({l,v})),usd,{l:"Total valorizado"}) }
   bars("c1",[...bod].map(([l,s])=>({l,v:s.size,f:{t:"bodega",v:l,l:"Bodega "+l}})).sort((a,b)=>b.v-a.v).slice(0,15),nf,{l:"Total materiales distintos con stock",v:mat.size});
   bars("c2",[...matU].sort((a,b)=>b[1].v-a[1].v).slice(0,15).map(([id,m])=>({l:`${m.c} · ${m.n}`,s:grp(m.c),v:m.v,t:`${m.c} · ${m.n} — ${grp(m.c)}: ${nf(m.v)} ${m.u||""}`,f:{t:"item",v:id,l:`${m.c} · ${m.n}`}})),nf,{l:"Total unidades (todos los materiales)",v:[...matU.values()].reduce((a,m)=>a+m.v,0)});
   const disp=new Map(); for(const s of mat.values()){const k=dispKey(s.size); disp.set(k,(disp.get(k)||0)+1)}
@@ -668,7 +680,7 @@ function calcRot(honra){ /* honra=true: respeta campamento/almacen/tipo (stock d
   const base=new Map();
   const filtAlm=!!honra&&!!(FILT.cen.size||FILT.camp.size||FILT.bod.size||FILT.tipo.size);
   for(const r of calc(honra?[]:["cen","camp","bod","tipo"])){ const id=empId(r.sucursal); if(!id) continue; const k=id+"|"+r.codeSap;
-    const e=base.get(k)||base.set(k,{id,c:r.codeSap,n:r.name,u:r.unidad,s:0}).get(k); e.s+=r.stock; }
+    const e=base.get(k)||base.set(k,{id,c:r.codeSap,n:r.name,u:r.unidad,s:0}).get(k); e.s+=r.stock; if(r.valor!=null) e.val=(e.val||0)+r.valor; }
   const ok=(id,c,n,u)=>{ if(emps.size&&!emps.has(EMP_NOM[id])&&![...emps].some(x=>empId(x)===id)) return false;
     if(unds.size&&!unds.has(u||"(sin unidad)")) return false;
     if(FILT.grp.size&&!FILT.grp.has(grp(c))) return false;
@@ -681,7 +693,7 @@ function calcRot(honra){ /* honra=true: respeta campamento/almacen/tipo (stock d
   for(const [k,b] of base){ const e=CONS.map.get(k), cons=e?e.m.slice(off).reduce((a,v)=>a+v,0):0, men=cons/Neq,
       cob=cons>0?b.s/men:null, cl=claseRot(b.s,cons,cob);
     if(b.s<=0&&cons<=0) continue;
-    out.push({k,emp:EMP_NOM[b.id],c:b.c,n:b.n,u:b.u,s:b.s,cons,men,rot:b.s>0?men*12/b.s:null,dias:cons>0?b.s/(cons/dias):null,cob,cl}); }
+    out.push({k,val:b.val??null,emp:EMP_NOM[b.id],c:b.c,n:b.n,u:b.u,s:b.s,cons,men,rot:b.s>0?men*12/b.s:null,dias:cons>0?b.s/(cons/dias):null,cob,cl}); }
   ROT={N,Neq,dias,filas:out,filtAlm}; return ROT;
 }
 function renderRot(){
@@ -831,7 +843,7 @@ function renderGer(){
   $("g4").textContent=n1(med(base.filter(x=>x.rot!=null).map(x=>x.rot)));
   $("g5").textContent=nf(base.filter(x=>x.cons>0&&x.s>0&&x.cob<1).length);
   $("g6").textContent=pct(cnt("Sin movimiento"),conStock.length);
-  { const cp=conStock.filter(x=>M.precios[x.c]!=null); $("g7").textContent=cp.length?usd(cp.reduce((t,x)=>t+x.s*M.precios[x.c],0)):"—";
+  { const cp=conStock.filter(x=>x.val!=null); $("g7").textContent=valorDe(cp);
     $("g7t").textContent=`Valor del inventario (USD) · ${nf(cp.length)} de ${nf(conStock.length)} con precio` }
   /* HERO: Alta / Media / Baja / Sin movimiento (cantidad, stock y rotacion) */
   const HC=["Alta","Media","Baja","Sin movimiento"].filter(c=>GCL.has(c));
@@ -903,8 +915,9 @@ const FIELDS=[
  {k:"bod",t:"Almacén",get:r=>r.bodega},
  {k:"tipo",t:"Tipo de almacén",get:r=>metaAlm(r).tipo},
  {k:"grp",t:"Grupo de artículo",get:r=>grp(r.codeSap)},
+ {k:"pre",t:"Precio",get:r=>r.precio==null?"En valor 0":"Con precio"},
  {k:"und",t:"Unidad",get:r=>r.unidad||"(sin unidad)"}];
-const FILT={grp:new Set(),emp:new Set(),cen:new Set(),camp:new Set(),bod:new Set(),tipo:new Set(),und:new Set(),codes:"",q:"",min:"",max:""};
+const FILT={pre:new Set(),grp:new Set(),emp:new Set(),cen:new Set(),camp:new Set(),bod:new Set(),tipo:new Set(),und:new Set(),codes:"",q:"",min:"",max:""};
 const OPTS={}, BUSCA={};
 function calc(skip){ /* skip = filtro que se ignora (la comparacion ignora el de almacen) */
   const sk=Array.isArray(skip)?skip:[skip], cs=FILT.codes.split(/[\s,;]+/).filter(Boolean), q=norm(FILT.q),
@@ -1095,7 +1108,7 @@ async function exportarExcel(){
       ["A: "+cmp.a]:x.enA?x.a:"",["B: "+cmp.b]:x.enB?x.b:"","Diferencia (A − B)":x.dif,"Situación":x.enA&&x.enB?"En ambos":x.enA?"Solo en A":"Solo en B"})));
     ws["!cols"]=cols([12,48,34,8,26,26,16,12]); XLSX.utils.book_append_sheet(wb,ws,"Comparación"); }
   /* 5a. Rotacion (si se cargo el consumo) */
-  if(CONS){ const RR=calcRot(); ws=XLSX.utils.json_to_sheet(RR.filas.filter(x=>ROTCL.has(x.cl)).sort((a,b)=>b.cons-a.cons).map(x=>({"Cód. SAP":x.c,"Descripción":x.n,"Grupo de artículo":grp(x.c),"Unidad":x.u,"Empresa":x.emp,"Stock hoy":x.s,"Precio USD":M.precios[x.c]??"","Valor stock USD":M.precios[x.c]==null?"":M.precios[x.c]*x.s,
+  if(CONS){ const RR=calcRot(); ws=XLSX.utils.json_to_sheet(RR.filas.filter(x=>ROTCL.has(x.cl)).sort((a,b)=>b.cons-a.cons).map(x=>({"Cód. SAP":x.c,"Descripción":x.n,"Grupo de artículo":grp(x.c),"Unidad":x.u,"Empresa":x.emp,"Stock hoy":x.s,"Precio USD":x.val!=null&&x.s>0?x.val/x.s:"","Valor stock USD":x.val??"",
       [`Consumo ${RR.dias} días`]:x.cons,"Promedio mensual":x.men,"Rotación anual (veces)":x.rot==null?"":x.rot,"Días de inventario":x.dias==null?"":Math.round(x.dias),"Cobertura (meses)":x.cob==null?"":x.cob,"Clase":x.cl})));
     ws["!cols"]=cols([12,48,34,8,14,12,12,14,16,14,18,16,16,16]); ws["!autofilter"]={ref:ws["!ref"]}; XLSX.utils.book_append_sheet(wb,ws,"Rotación"); }
   /* 5. Filtros y notas */
@@ -1142,18 +1155,23 @@ function numero(v){ if(typeof v==="number") return v; let s=String(v??"").replac
   const c=s.lastIndexOf(","), p=s.lastIndexOf("."); s=c>p?s.replace(/\./g,"").replace(",","."):s.replace(/,/g,""); return Number(s) }
 /* hojas = [[nombre, filas como arreglos]]. Devuelve lo encontrado y los avisos; no modifica nada */
 function leerPlantilla(hojas){
-  const out={centros:{},alm:new Map(),camp:{},precios:{},malos:[]};
+  const out={centros:{},alm:new Map(),camp:{},precios:{},sap:{},ceros:new Set(),codigos:new Set(),malos:[]};
   for(const [nombre,filas] of hojas){
     const hn=norm(nombre); if(hn.startsWith("instruc")) continue;
     let hi=-1,H=[]; for(let i=0;i<Math.min(filas.length,6);i++){ const h=Array.from(filas[i]||[],x=>norm(x??"").replace(/[^a-z]/g,""));
-      if(h.some(x=>["centro","almacen","precio","precioud","preciousd","preciounitario","codigo","nombre"].includes(x))){hi=i;H=h;break} }
+      if(h.some(x=>["material","centro","almacen","precio","precioud","preciousd","preciounitario","codigo","nombre"].includes(x))){hi=i;H=h;break} }
     if(hi<0) continue;
     const col=f=>H.findIndex(f), data=filas.slice(hi+1), v=(r,i)=>limpio(r[i]);
     const iPre=col(x=>x.startsWith("precio")), iCod=col(x=>["codigo","codsap","codigosap","material","codmaterial"].includes(x)),
           iAlm=col(x=>x==="almacen"), iDen=col(x=>x.startsWith("denom")), iCen=col(x=>x==="centro"), iNom=H.findIndex((x,i)=>x==="nombre"&&H[i-1]==="centro");
     if(hn.startsWith("campamento")){ const iN=col(x=>x.startsWith("nombre")); for(const r of data){ const c=v(r,iCod<0?0:iCod), n=v(r,iN<0?1:iN); if(c&&n) out.camp[c]=n } continue }
-    if(iPre>=0&&iCod>=0) data.forEach((r,j)=>{ const c=v(r,iCod); if(!c||v(r,iPre)==="") return; const n=numero(r[iPre]);
-      codigoOk(c)&&Number.isFinite(n)&&n>=0?out.precios[c]=n:out.malos.push(`${nombre} fila ${hi+j+2}: precio no válido (${c})`) });
+    if(iPre>=0&&iCod>=0){
+      const esPlantilla=hn.startsWith("precio"), iBase=col(x=>x==="cantidadbase"), iCla=col(x=>x==="clasedevaloracion");
+      data.forEach((r,j)=>{ const c=v(r,iCod); if(!c||v(r,iPre)==="") return; if(iCla>=0&&v(r,iCla)) return; /* precio general, no por lote de valoracion */
+        const n=numero(r[iPre]), cen=iCen>=0?v(r,iCen):"", base=(iBase>=0&&numero(r[iBase]))||1;
+        if(!(codigoOk(c)&&Number.isFinite(n)&&n>=0&&(!cen||/^\d{4}$/.test(cen)))){ out.malos.push(`${nombre} fila ${hi+j+2}: precio no válido (${c})`); return }
+        if(!esPlantilla&&cen){ const k=c+"|"+cen; out.codigos.add(c); n>0?out.sap[k]=Math.round(n/base*1e6)/1e6:out.ceros.add(k) }
+        else if(n>0) out.precios[cen?c+"|"+cen:c]=n/base; }) }
     if(iAlm>=0&&iCen>=0&&iDen>=0) data.forEach((r,j)=>{ const c=v(r,iCen), a=v(r,iAlm).toUpperCase(), d=v(r,iDen); if(!c&&!a) return;
       /^\d{4}$/.test(c)&&codigoOk(a)?out.alm.set(c+"|"+a,{c,a,d}):out.malos.push(`${nombre} fila ${hi+j+2}: centro o almacén no válido (${c} ${a})`) });
     if(iNom>=1) for(const r of data){ const c=v(r,iNom-1), n=v(r,iNom); if(/^\d{4}$/.test(c)&&n) out.centros[c]=n }
@@ -1164,17 +1182,22 @@ function refrescarMaestro(){ /* reaplica nombres y precios a lo ya cargado */
   ALMX=null; etiquetar(rows); DF=null; $("det").style.display="none"; if(WH.length) pintarBodegas();
   V=null; poblarFiltros(); aplicarFiltros(); pintarEstado(); renderDat(); }
 function aplicarPlantilla(x){
-  const nc=Object.keys(x.centros).length, na=x.alm.length, nk=Object.keys(x.camp).length, np=Object.keys(x.precios).length;
-  if(!(nc||na||nk||np)) return "No se encontró información para cargar. Usa la plantilla: hojas Centros, Almacenes, Campamentos o Precios."+(x.malos.length?"\n"+x.malos.slice(0,8).join("\n"):"");
+  const nc=Object.keys(x.centros).length, na=x.alm.length, nk=Object.keys(x.camp).length, np=Object.keys(x.precios).length, ns=Object.keys(x.sap).length;
+  if(!(nc||na||nk||np||ns)) return "No se encontró información para cargar. Usa la plantilla: hojas Centros, Almacenes, Campamentos o Precios."+(x.malos.length?"\n"+x.malos.slice(0,8).join("\n"):"");
   const antes={...M,precios:{...M.precios}};
-  if(nc) M.centros=x.centros; if(na) M.alm=x.alm; if(nk) M.camp=x.camp; if(np) Object.assign(M.precios,x.precios); M.fecha=new Date().toISOString();
+  if(nc) M.centros=x.centros; if(na) M.alm=x.alm; if(nk) M.camp=x.camp; if(np) Object.assign(M.precios,x.precios);
+  if(ns){ M.sap=x.sap; const con=new Set(Object.keys(x.sap).map(k=>k.split("|")[0]));
+    M.sapInfo={conPrecio:ns,cero:x.ceros.size,codigos:x.codigos.size,codigosSin:[...x.codigos].filter(c=>!con.has(c)).length,fecha:M.fecha||new Date().toISOString()}; } M.fecha=new Date().toISOString();
   if(!guardarMaestro()){ M=antes; return "No se pudo guardar: el navegador no tiene espacio o bloquea el almacenamiento." }
   refrescarMaestro();
-  return `Cargado: ${nf(nc)} centros, ${nf(na)} almacenes, ${nf(nk)} campamentos y ${nf(np)} precios.`+(x.malos.length?`\n${x.malos.length} filas ignoradas:\n`+x.malos.slice(0,8).join("\n"):"");
+  return `Cargado: ${nf(nc)} centros, ${nf(na)} almacenes, ${nf(nk)} campamentos, ${nf(np)} precios a mano y ${nf(ns)} precios de SAP por material y centro.`+(ns?` En el archivo hay ${nf(x.ceros.size)} registros material × centro en valor 0.`:"")+(x.malos.length?`\n${x.malos.length} filas ignoradas:\n`+x.malos.slice(0,8).join("\n"):"");
 }
 $("dFile").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; $("dMsg").textContent="Leyendo "+f.name+"…";
-  try{ if(f.size>8e6) throw new Error("el archivo pesa más de 8 MB");
-    await cargarXLSX(); const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+  try{ if(f.size>25e6) throw new Error("el archivo pesa más de 25 MB");
+    await cargarXLSX(); await new Promise(z=>setTimeout(z,50)); const buf=await f.arrayBuffer();
+    const hojas=XLSX.read(buf,{type:"array",bookSheets:true}).SheetNames, op={type:"array",dense:true};
+    if(hojas.includes("Data")&&hojas.includes("Resumen Materiales")) op.sheets=["Data"]; /* Data trae la cantidad base */
+    const wb=XLSX.read(buf,op); if(op.sheets) wb.SheetNames=op.sheets;
     $("dMsg").textContent=aplicarPlantilla(leerPlantilla(wb.SheetNames.map(n=>[n,XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,blankrows:false,defval:""})]))) }
   catch(x){ $("dMsg").textContent="No se pudo leer el archivo: "+x.message } };
 function listaAlmacenes(){ return M.alm.length?M.alm:WH.map(w=>({c:datosAlm(w.code,w.name,w.companyName).centro,a:w.code,d:w.name||""})) }
@@ -1182,28 +1205,54 @@ function catalogoStock(){ const m=new Map(); for(const r of rows) if(!m.has(Stri
 function nombresItem(){ return new Map((ITEMS||[]).map(i=>[String(i.codeSap),i.name])) }
 $("dTpl").onclick=async()=>{ try{ await cargarXLSX() }catch(e){ $("dMsg").textContent=e.message; return }
   const wb=XLSX.utils.book_new(), add=(n,a,w)=>{const ws=XLSX.utils.aoa_to_sheet(a); ws["!cols"]=w.map(x=>({wch:x})); XLSX.utils.book_append_sheet(wb,ws,n)};
-  add("Instrucciones",[["Plantilla del portal de inventario"],["No cambies los nombres de las hojas ni los encabezados."],["Centros y Almacenes: lo que subas REEMPLAZA lo anterior de esa hoja."],["Precios: USD por unidad. Solo se actualizan los códigos con precio; los vacíos no cambian nada."],["Campamentos: opcional, nombre completo de cada sigla."]],[100]);
+  add("Instrucciones",[["Plantilla del portal de inventario"],["No cambies los nombres de las hojas ni los encabezados."],["Centros y Almacenes: lo que subas REEMPLAZA lo anterior de esa hoja."],["Precios: USD por unidad. Trae los items con stock en valor 0 para completar. Centro vacío = todos los centros. Los vacíos no cambian nada."],["Campamentos: opcional, nombre completo de cada sigla."]],[100]);
   const cen={...CENTROS_BASE,...M.centros};
   add("Centros",[["Centro","Nombre"],...Object.keys(cen).sort().map(c=>[c,cen[c]])],[10,30]);
   add("Almacenes",[["Centro","Almacen","Denom.almacén"],...listaAlmacenes().map(x=>[x.c,x.a,x.d])],[10,10,30]);
   const sig=new Set(listaAlmacenes().map(x=>String(x.d).split(" ")[0]).filter(Boolean));
   add("Campamentos",[["Código","Nombre"],...[...sig].sort().map(c=>[c,M.camp[c]||""])],[10,30]);
-  const cat=catalogoStock(), nom=nombresItem(); for(const c of Object.keys(M.precios)) if(!cat.has(c)) cat.set(c,nom.get(c)||"");
-  add("Precios",[["Cód. SAP","Descripción","Precio USD"],...[...cat].sort((a,b)=>a[0].localeCompare(b[0])).map(([c,n])=>[c,n,M.precios[c]??""])],[12,50,12]);
+  const nom=nombresItem(), manual=Object.entries(M.precios).map(([k,v])=>{const [c,cen=""]=k.split("|"); return [c,cen,nom.get(c)||"",v]});
+  add("Precios",[["Cód. SAP","Centro","Descripción","Precio USD"],...manual,...sinPrecio().map(x=>[x.c,x.cen,x.n,""])],[12,8,50,12]);
   XLSX.writeFile(wb,"plantilla_portal_inventario.xlsx"); };
 $("dReset").onclick=()=>{ if(!confirm("¿Quitar los centros, almacenes y campamentos que subiste? Los precios se conservan.")) return; M.centros={}; M.alm=[]; M.camp={}; guardarMaestro(); refrescarMaestro(); $("dMsg").textContent="Se quitaron los centros y almacenes subidos." };
 $("pForm").onsubmit=e=>{ e.preventDefault(); const c=$("pCod").value.trim(), n=numero($("pVal").value);
   if(!codigoOk(c)||!(n>=0)){ $("pDesc").textContent="Código o precio no válido."; return }
-  M.precios[c]=n; guardarMaestro(); refrescarMaestro(); $("pForm").reset(); $("pDesc").textContent=`Precio de ${c} guardado: ${usd(n)}`+(ITEMS&&!nombresItem().has(c)?" (ojo: ese código no está en el catálogo de materiales)":"") };
-$("pCod").oninput=()=>{ const c=$("pCod").value.trim(); $("pDesc").textContent=nombresItem().get(c)||""; if(M.precios[c]!=null) $("pVal").value=M.precios[c] };
-$("pBorrar").onclick=()=>{ const n=Object.keys(M.precios).length; if(!n||!confirm(`¿Borrar los ${n} precios asignados? No se puede deshacer.`)) return; M.precios={}; guardarMaestro(); refrescarMaestro() };
+  const cen=$("pCen").value, k=cen?c+"|"+cen:c; if(!(n>0)){ $("pDesc").textContent="El precio debe ser mayor que 0."; return }
+  M.precios[k]=n; guardarMaestro(); refrescarMaestro(); $("pForm").reset(); $("pDesc").textContent=`Precio de ${c} guardado: ${usd(n)}`+(ITEMS&&!nombresItem().has(c)?" (ojo: ese código no está en el catálogo de materiales)":"") };
+$("pCod").oninput=()=>{ const c=$("pCod").value.trim(); $("pDesc").textContent=nombresItem().get(c)||""; const v=M.precios[$("pCen").value?c+"|"+$("pCen").value:c]; if(v!=null) $("pVal").value=v };
+$("pBorrar").onclick=()=>{ const n=Object.keys(M.precios).length+Object.keys(M.sap).length; if(!n||!confirm(`¿Borrar los ${nf(n)} precios (los de SAP y los puestos a mano) de este navegador?`)) return; M.precios={}; M.sap={}; M.sapInfo=null; guardarMaestro(); refrescarMaestro() };
 $("pBody").onclick=e=>{ const c=e.target.dataset.del; if(c==null) return; delete M.precios[c]; guardarMaestro(); refrescarMaestro() };
-$("pQ").oninput=$("mQ").oninput=()=>renderDat();
+$("pQ").oninput=$("mQ").oninput=$("zQ").oninput=()=>renderDat();
+function porMaterialCentro(){ /* una fila por material y centro, sumando sus bodegas */
+  const m=new Map();
+  for(const r of rows){ const k=r.codeSap+"|"+r.cen, e=m.get(k)||m.set(k,{c:String(r.codeSap),cen:r.cen,centro:r.centro,n:r.name,u:r.unidad,g:r.grupo,p:r.precio,s:0}).get(k); e.s+=r.stock }
+  return [...m.values()];
+}
+function sinPrecio(){ return porMaterialCentro().filter(x=>x.p==null).sort((a,b)=>b.s-a.s||a.c.localeCompare(b.c)) }
+function porCentro(L){ const m=new Map(); for(const x of L){ const e=m.get(x.centro)||m.set(x.centro,{centro:x.centro,con:0,cero:0,v:0}).get(x.centro); if(x.p==null) e.cero++; else { e.con++; e.v+=x.p*x.s } } return [...m.values()].sort((a,b)=>b.v-a.v||b.cero-a.cero) }
+async function bajar(nombre,hojas){ try{ await cargarXLSX() }catch(e){ prog(e.message); return }
+  const wb=XLSX.utils.book_new(); for(const [n,filas,anchos] of hojas){ const ws=XLSX.utils.aoa_to_sheet(filas); ws["!cols"]=anchos.map(w=>({wch:w})); ws["!autofilter"]={ref:ws["!ref"]}; XLSX.utils.book_append_sheet(wb,ws,n) }
+  const d=new Date(); XLSX.writeFile(wb,`${nombre}_${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}.xlsx`) }
+const filaZ=x=>[x.centro,x.c,x.n,x.g,x.u,x.s];
+const CAB_Z=["Centro","Cód. SAP","Descripción","Grupo de artículo","Und.","Stock"], ANCHO_Z=[26,12,50,36,8,12];
+$("zXls").onclick=()=>{ if(!rows.length) return; bajar("items_en_valor_0",[["En valor 0",[CAB_Z,...sinPrecio().map(filaZ)],ANCHO_Z]]) };
+$("vXls").onclick=()=>{ if(!rows.length) return; const L=porMaterialCentro().sort((a,b)=>(b.p??0)*b.s-(a.p??0)*a.s);
+  bajar("valorizacion_por_centro",[["Resumen por centro",[["Centro","Items con precio","Items en valor 0","Valor USD"],...porCentro(L).map(e=>[e.centro,e.con,e.cero,Math.round(e.v*100)/100])],[26,18,18,18]],
+    ["Detalle",[[...CAB_Z,"Precio unitario USD","Valor USD"],...L.map(x=>[...filaZ(x),x.p??0,x.p==null?0:Math.round(x.p*x.s*100)/100])],[...ANCHO_Z,18,16]]]) };
 function renderDat(){
   if($("vDat").style.display==="none") return;
-  const nom=nombresItem(), q=norm($("pQ").value), L=Object.keys(M.precios).sort((a,b)=>M.precios[b]-M.precios[a]||a.localeCompare(b)).filter(c=>!q||norm(c+" "+(nom.get(c)||"")).includes(q));
-  $("pBody").innerHTML=L.slice(0,300).map(c=>`<tr><td>${esc(c)}</td><td class="name">${esc(nom.get(c)||"")}</td><td>${esc(grp(c))}</td><td class="n">${usd(M.precios[c])}</td><td><button type="button" class="btn line" data-del="${esc(c)}">Quitar</button></td></tr>`).join("")||'<tr><td colspan="5">Sin precios asignados.</td></tr>';
+  const nom=nombresItem(), q=norm($("pQ").value), L=Object.keys(M.precios).sort((a,b)=>M.precios[b]-M.precios[a]||a.localeCompare(b)).filter(k=>{const c=k.split("|")[0]; return !q||norm(c+" "+(nom.get(c)||"")).includes(q)});
+  $("pBody").innerHTML=L.slice(0,300).map(k=>{const [c,cen]=k.split("|"); return `<tr><td>${esc(c)}</td><td class="name">${esc(nom.get(c)||"")}</td><td>${esc(grp(c))}</td><td>${esc(cen?centroLbl(cen):"Todos")}</td><td class="n">${usd(M.precios[k])}</td><td><button type="button" class="btn line" data-del="${esc(k)}">Quitar</button></td></tr>`}).join("")||'<tr><td colspan="6">Ningún precio puesto a mano.</td></tr>';
   $("pCount").textContent=`${nf(L.length)} precios`+(L.length>300?" · se muestran 300":"");
+  const I=M.sapInfo; $("sapInfo").textContent=I?`Precios de SAP cargados: ${nf(I.conPrecio)} registros material × centro con precio y ${nf(I.cero)} en valor 0 (${nf(I.codigosSin)} de ${nf(I.codigos)} códigos no tienen precio en ningún centro).`:"Aún no has subido el archivo de precios: todo el inventario figura en valor 0.";
+  const sel=$("pCen").value, cens=[...new Set(rows.map(r=>r.cen).filter(Boolean))].sort();
+  $("pCen").innerHTML='<option value="">Todos los centros</option>'+cens.map(c=>`<option value="${esc(c)}">${esc(centroLbl(c))}</option>`).join(""); $("pCen").value=sel;
+  const T=porMaterialCentro(), PC=porCentro(T), Z=sinPrecio(), qz=norm($("zQ").value), ZF=Z.filter(x=>!qz||norm(`${x.c} ${x.n} ${x.g} ${x.centro}`).includes(qz));
+  $("vBody").innerHTML=PC.map(e=>`<tr><td>${esc(e.centro)}</td><td class="n">${nf(e.con)}</td><td class="n">${nf(e.cero)}</td><td class="n">${usd(e.v)}</td></tr>`).join("")||'<tr><td colspan="4">Sin inventario cargado.</td></tr>';
+  $("vFoot").innerHTML=PC.length?`<tr><td>Total</td><td class="n">${nf(T.length-Z.length)}</td><td class="n">${nf(Z.length)}</td><td class="n">${usd(PC.reduce((t,e)=>t+e.v,0))}</td></tr>`:"";
+  $("zRes").textContent=rows.length?`${nf(Z.length)} items con stock en valor 0 (material × centro), de ${nf(T.length)} · ${nf(new Set(Z.map(x=>x.c)).size)} códigos distintos.`:"Aparecen cuando termine de cargar el inventario.";
+  $("zBody").innerHTML=ZF.slice(0,500).map(x=>`<tr><td>${esc(x.centro)}</td><td>${esc(x.c)}</td><td class="name">${esc(x.n??"")}</td><td>${esc(x.g)}</td><td>${esc(x.u??"")}</td><td class="n">${x.s.toLocaleString("es-EC")}</td></tr>`).join("")||'<tr><td colspan="6">Ninguno.</td></tr>';
+  $("zCount").textContent=ZF.length>500?`Mostrando 500 de ${nf(ZF.length)}; la descarga trae todos.`:"";
   $("pLista").innerHTML=[...catalogoStock()].slice(0,3000).map(([c,n])=>`<option value="${esc(c)}">${esc(n||"")}</option>`).join("");
   const qm=norm($("mQ").value), A=listaAlmacenes().filter(x=>!qm||norm(`${x.c} ${centroNom(x.c)} ${x.a} ${x.d}`).includes(qm));
   $("mBody").innerHTML=A.map(x=>`<tr><td>${esc(x.c)}</td><td>${esc(centroNom(x.c))}</td><td>${esc(x.a)}</td><td>${esc(x.d)}</td></tr>`).join("")||'<tr><td colspan="4">Sin almacenes todavía.</td></tr>';
