@@ -49,6 +49,8 @@ header{position:sticky;top:0;z-index:30}
 #menu button.on{background:var(--pri);color:#fff}
 body.menu-off #menu{margin-left:-260px;visibility:hidden}
 #content{width:100%;min-width:0}
+.hb.dos{grid-template-columns:minmax(150px,58%) 1fr 64px;padding:4px 0}
+.hb .lb small{display:block;color:var(--mut);font-size:11px;overflow:hidden;text-overflow:ellipsis}
 #secc{font-weight:400;opacity:.85;font-size:14px}
 .dcard{margin-bottom:16px}.dcard .bar{margin:10px 0 0}
 #dMsg{margin-top:10px;font-size:13px;white-space:pre-line}
@@ -183,7 +185,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
     <div class="chart" id="det" style="display:none">
       <div class="top"><b>Detalle:</b><span class="chip" id="detChip"></span>
         <button class="btn line" id="detClear">Quitar filtro</button><span class="tot" id="detTot"></span></div>
-      <div class="scroll"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Bodega</th><th>Empresa</th><th>Und.</th><th class="n">Stock</th></tr></thead><tbody id="detBody"></tbody><tfoot id="detFoot"></tfoot></table></div>
+      <div class="scroll"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th>Bodega</th><th>Empresa</th><th>Und.</th><th class="n">Stock</th></tr></thead><tbody id="detBody"></tbody><tfoot id="detFoot"></tfoot></table></div>
       <p class="hint" id="detNote"></p>
     </div>
     <p class="hint">La valorización usa los precios que asignes en «Datos y precios» (tu perfil no recibe costos de SAP). Las cantidades no se pueden sumar entre unidades distintas (und, kg, lt…).</p>
@@ -199,7 +201,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
       <div class="kpi"><b id="p3">–</b><span>En ambos almacenes</span></div>
       <div class="kpi"><b id="p4">–</b><span>Con cantidades distintas</span></div>
     </section>
-    <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Und.</th><th class="n" id="thA">A</th><th class="n" id="thB">B</th><th class="n">Diferencia (A − B)</th></tr></thead><tbody id="cBody"></tbody><tfoot id="cFoot"></tfoot></table>
+    <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th>Und.</th><th class="n" id="thA">A</th><th class="n" id="thB">B</th><th class="n">Diferencia (A − B)</th></tr></thead><tbody id="cBody"></tbody><tfoot id="cFoot"></tfoot></table>
     <div id="cEmpty" class="empty">Esperando el inventario. Se carga solo al ingresar; si falló, pulsa «Actualizar datos».</div></div>
     <div class="foot"><span id="cCount"></span></div>
   </div>
@@ -216,7 +218,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
       <div class="kpi"><b id="r4">–</b><span>Sin movimiento (stock sin consumo)</span></div>
       <div class="kpi"><b id="r5">–</b><span>Con consumo y sin stock</span></div>
     </section>
-    <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Und.</th><th>Empresa</th><th class="n">Stock</th><th class="n" id="rhC">Consumo</th><th class="n" title="Consumo total del período dividido entre los meses: es un promedio, por eso puede tener decimales">Promedio mensual</th><th class="n">Rotación anual (veces)</th><th class="n">Días de inventario</th><th>Clase</th></tr></thead><tbody id="rBody"></tbody><tfoot id="rFoot"></tfoot></table>
+    <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th>Und.</th><th>Empresa</th><th class="n">Stock</th><th class="n" id="rhC">Consumo</th><th class="n" title="Consumo total del período dividido entre los meses: es un promedio, por eso puede tener decimales">Promedio mensual</th><th class="n">Rotación anual (veces)</th><th class="n">Días de inventario</th><th>Clase</th></tr></thead><tbody id="rBody"></tbody><tfoot id="rFoot"></tfoot></table>
     <div id="rEmpty" class="empty">Esperando el inventario. Se carga solo al ingresar; si falló, pulsa «Actualizar datos».</div></div>
     <div class="foot"><span id="rCount"></span></div>
     <p class="hint">Consumo = salidas de SAP por empresa: movimiento 261 (a orden) y, en repuestos 13… y 14…, también 201 (a centro de costo). Validado contra MB51: noviembre coincide en el 99,9 % de los repuestos y el SKU 13011184 cuadra exacto con SAP en el año (1.300). El «Promedio mensual» es consumo ÷ meses, por eso puede tener decimales; el consumo total sí es el de SAP. Para los códigos 15… el servicio no suma el 201, así que su consumo puede quedar corto. Solo incluye los materiales del catálogo de existencias (13…, 14…, 15…), no insumos ni producto terminado. Clases por cobertura (stock ÷ consumo mensual): Alta ≤ 3 meses, Media 3–12, Baja &gt; 12, Sin movimiento = hay stock y ningún consumo en el período. El stock es el de hoy, no un promedio del período.</p>
@@ -276,7 +278,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
       <form class="bar" id="pForm"><input id="pCod" placeholder="Cód. SAP" list="pLista" required><datalist id="pLista"></datalist>
         <input id="pVal" type="number" min="0" step="any" placeholder="Precio USD" required><button class="btn pri">Guardar precio</button><span id="pDesc" style="color:var(--mut);font-size:12px"></span></form></section>
     <section class="chart dcard"><h3>Precios asignados</h3><div class="bar"><input type="search" id="pQ" placeholder="Buscar código o descripción…"><button type="button" class="btn line" id="pBorrar">Borrar todos los precios</button></div>
-      <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th class="n">Precio USD</th><th></th></tr></thead><tbody id="pBody"></tbody></table></div><p class="hint" id="pCount"></p></section>
+      <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th class="n">Precio USD</th><th></th></tr></thead><tbody id="pBody"></tbody></table></div><p class="hint" id="pCount"></p></section>
     <section class="chart dcard"><h3>Centros y almacenes identificados</h3><div class="bar"><input type="search" id="mQ" placeholder="Buscar centro, almacén o nombre…"></div>
       <div class="card"><table><thead><tr><th>Centro</th><th>Nombre del centro</th><th>Almacén</th><th>Denominación</th></tr></thead><tbody id="mBody"></tbody></table></div><p class="hint" id="mCount"></p></section>
   </div>
@@ -312,7 +314,7 @@ const tok=()=>sessionStorage.getItem("nat_token");
 let ITEMS=null, WH=[], rows=[], sortK="name", sortD=1, page=1, corte=null;
 /* SES cambia al cerrar sesion: una carga vieja que termine despues no puede escribir datos */
 let SES=0, CARGANDO=false, PASO="", INCOMP=[], ERRINV=false, CBOD=null; const REFB=new Map();
-const COLS=[["codeSap","Cód. SAP"],["name","Descripción"],["unidad","Und."],["sucursal","Empresa"],["centro","Centro"],["bodega","Bodega"],["stock","Stock",1],["precio","Precio USD",1],["valor","Valor USD",1]];
+const COLS=[["codeSap","Cód. SAP"],["name","Descripción"],["grupo","Grupo de artículo"],["unidad","Und."],["sucursal","Empresa"],["centro","Centro"],["bodega","Bodega"],["stock","Stock",1],["precio","Precio USD",1],["valor","Valor USD",1]];
 /* Maestro editable por plantilla. Vive en localStorage (solo este navegador); no va en el HTML publico. */
 const MKEY="nat_maestro_v1";
 const CENTROS_BASE={"1000":"NATURISA","1100":"NATURISA Import.","2000":"RIO NILO","2100":"RIO NILO Import.","3000":"AQUANATURISA","3100":"AQUANATURISA Import.","4000":"NORTEMATEX","4100":"NORTEMATEX Import.","5000":"NATUBIO","5100":"NATUBIO Import.","6000":"GRUPO GRANMAR","6100":"GRUPO GRANMAR Import."};
@@ -338,7 +340,7 @@ function etiquetar(lista){ /* pone centro, nombre de bodega, precio y valor en c
   const memo=new Map();
   for(const r of lista){ const k=r.wid+"|"+r.sucursal; let a=memo.get(k); if(!a) memo.set(k,a=datosAlm(r.wcode,r.wname,r.sucursal));
     r.centro=centroLbl(a.centro); r.bodega=a.bodega; delete r._m;
-    const p=M.precios[String(r.codeSap)]; r.precio=p??null; r.valor=p==null?null:p*r.stock; }
+    const p=M.precios[String(r.codeSap)]; r.precio=p??null; r.valor=p==null?null:p*r.stock; r.grupo=grp(r.codeSap); }
   return lista;
 }
 const valorDe=l=>{ const c=l.filter(x=>M.precios[x.c]!=null); return c.length?usd(c.reduce((t,x)=>t+x.s*M.precios[x.c],0)):"—" };
@@ -522,10 +524,11 @@ function hideTip(){tip.style.display="none"}
 let DF=null, DM=null; // filtro activo del dashboard y mapa material->set de bodegas
 function sameF(a,b){return a&&b&&a.t===b.t&&a.v===b.v}
 const totRow=(fmt,tot,data)=>{ const t=tot||{}, v=t.v!=null?t.v:data.reduce((a,d)=>a+d.v,0); return `<div class="tot-row"><span>${esc(t.l||"Total")}</span><span></span><span class="v">${(t.f||fmt)(v)}</span></div>` };
+const grp=c=>famDe(c).g; /* grupo de articulo: NOMBRE · codigo SAP */
 function bars(id,data,fmt,tot){ // data: [{l,v,t,f}] ya ordenado desc; f = filtro al hacer clic
   const el=$(id); if(!data.length){el.innerHTML='<div class="empty" style="padding:16px">Sin datos</div>';return}
   const mx=Math.max(...data.map(d=>d.v))||1;
-  el.innerHTML=data.map((d,i)=>`<div class="hb${sameF(DF,d.f)?" sel":""}" data-i="${i}" title="Clic para ver el detalle"><span class="lb">${String(d.l).replace(/</g,"&lt;")}</span>
+  el.innerHTML=data.map((d,i)=>`<div class="hb${d.s?" dos":""}${sameF(DF,d.f)?" sel":""}" data-i="${i}" title="Clic para ver el detalle"><span class="lb">${String(d.l).replace(/</g,"&lt;")}${d.s?`<small>${esc(d.s)}</small>`:""}</span>
     <span class="tr"><span class="fl" style="width:${(d.v/mx*100).toFixed(1)}%"></span></span><span class="v">${fmt(d.v)}</span></div>`).join("")+totRow(fmt,tot,data);
   el.onmousemove=e=>{const r=e.target.closest(".hb"); if(!r)return hideTip(); const d=data[+r.dataset.i]; showTip(e,d.t||`${d.l}: ${fmt(d.v)}`)};
   el.onmouseleave=hideTip;
@@ -551,8 +554,8 @@ function setDF(f,quiet){
   const tot=r.reduce((a,x)=>a+x.stock,0), un=new Set(r.map(x=>x.unidad));
   $("detTot").textContent=`${nf(r.length)} registros · ${new Set(r.map(x=>x.idItem)).size} materiales`+(un.size===1?` · ${nf(tot)} ${[...un][0]||""} en total`:"");
   const LIM=500;
-  $("detBody").innerHTML=r.slice(0,LIM).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${String(x.name??"").replace(/</g,"&lt;")}</td><td>${x.bodega}</td><td>${x.sucursal}</td><td>${x.unidad??""}</td><td class="n">${x.stock.toLocaleString("es-EC")}</td></tr>`).join("");
-  $("detFoot").innerHTML=`<tr><td>Total</td><td>${nf(new Set(r.map(x=>x.idItem)).size)} materiales</td><td>${nf(new Set(r.map(x=>x.bodega)).size)} bodegas</td><td></td><td></td><td class="n">${nf(tot)}</td></tr>`;
+  $("detBody").innerHTML=r.slice(0,LIM).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${String(x.name??"").replace(/</g,"&lt;")}</td><td>${esc(grp(x.codeSap))}</td><td>${x.bodega}</td><td>${x.sucursal}</td><td>${x.unidad??""}</td><td class="n">${x.stock.toLocaleString("es-EC")}</td></tr>`).join("");
+  $("detFoot").innerHTML=`<tr><td>Total</td><td>${nf(new Set(r.map(x=>x.idItem)).size)} materiales</td><td></td><td>${nf(new Set(r.map(x=>x.bodega)).size)} bodegas</td><td></td><td></td><td class="n">${nf(tot)}</td></tr>`;
   $("detNote").textContent=(r.length>LIM?`Mostrando los primeros ${LIM} de ${nf(r.length)}. `:"")+
     "Compara con SAP (MMBE/MB52): si falta algún almacén, esta web consulta los almacenes donde se detectó stock real (no los 496 del portal) y trae un almacén por consulta.";
   if(!quiet) c.scrollIntoView({behavior:"smooth",block:"nearest"});
@@ -578,7 +581,7 @@ function renderDash(){
   set("d4",nf([...mat.values()].filter(s=>s.size===1).length));
   [["kd1","m"],["kd2","b"],["kd3","r"],["kd4","1"]].forEach(([id,v])=>$(id).classList.toggle("sel",!!DF&&DF.v===v&&(DF.t==="todos"||DF.t==="unica")));
   bars("c1",[...bod].map(([l,s])=>({l,v:s.size,f:{t:"bodega",v:l,l:"Bodega "+l}})).sort((a,b)=>b.v-a.v).slice(0,15),nf,{l:"Total materiales distintos con stock",v:mat.size});
-  bars("c2",[...matU].sort((a,b)=>b[1].v-a[1].v).slice(0,15).map(([id,m])=>({l:`${m.c} · ${m.n}`,v:m.v,t:`${m.c} · ${m.n}: ${nf(m.v)} ${m.u||""}`,f:{t:"item",v:id,l:`${m.c} · ${m.n}`}})),nf,{l:"Total unidades (todos los materiales)",v:[...matU.values()].reduce((a,m)=>a+m.v,0)});
+  bars("c2",[...matU].sort((a,b)=>b[1].v-a[1].v).slice(0,15).map(([id,m])=>({l:`${m.c} · ${m.n}`,s:grp(m.c),v:m.v,t:`${m.c} · ${m.n} — ${grp(m.c)}: ${nf(m.v)} ${m.u||""}`,f:{t:"item",v:id,l:`${m.c} · ${m.n}`}})),nf,{l:"Total unidades (todos los materiales)",v:[...matU.values()].reduce((a,m)=>a+m.v,0)});
   const disp=new Map(); for(const s of mat.values()){const k=dispKey(s.size); disp.set(k,(disp.get(k)||0)+1)}
   bars("c3",["1","2","3","4","5","6 o más"].filter(k=>disp.has(k)).map(k=>({l:k+(k==="1"?" bodega":" bodegas"),v:disp.get(k),t:`${nf(disp.get(k))} materiales con stock en ${k} bodega(s)`,f:{t:"disp",v:k,l:`Materiales con stock en ${k} ${k==="1"?"bodega":"bodegas"}`}})),nf,{l:"Total materiales con stock",v:mat.size});
   bars("c4",[...bodU].map(([l,v])=>({l,v,f:{t:"bodega",v:l,l:"Bodega "+l}})).sort((a,b)=>b.v-a.v).slice(0,15),nf,{l:"Total unidades (todas las bodegas)",v:[...bodU.values()].reduce((a,v)=>a+v,0)});
@@ -667,6 +670,7 @@ function calcRot(honra){ /* honra=true: respeta campamento/almacen/tipo (stock d
     const e=base.get(k)||base.set(k,{id,c:r.codeSap,n:r.name,u:r.unidad,s:0}).get(k); e.s+=r.stock; }
   const ok=(id,c,n,u)=>{ if(emps.size&&!emps.has(EMP_NOM[id])&&![...emps].some(x=>empId(x)===id)) return false;
     if(unds.size&&!unds.has(u||"(sin unidad)")) return false;
+    if(FILT.grp.size&&!FILT.grp.has(grp(c))) return false;
     if(cs.length&&!cs.some(x=>String(c??"").startsWith(x))) return false;
     if(q&&!norm(c+" "+n).includes(q)) return false; return true; };
   /* solo materiales del catalogo de existencias (el servicio de consumo trae tambien insumos/producto terminado que no se consultan aqui) */
@@ -693,9 +697,9 @@ function renderRot(){
   kp(nf(f.filter(x=>x.s>0).length),nf(cnt("Alta")),nf(cnt("Baja")),nf(cnt("Sin movimiento")),nf(cnt("Sin stock")));
   const lista=f.filter(x=>ROTCL.has(x.cl)).sort((a,b)=>o==="cons"?b.cons-a.cons:o==="stk"?b.s-a.s:o==="cob"?((b.cob??-1)-(a.cob??-1))||(b.s-a.s):((a.cob??1e12)-(b.cob??1e12))||(b.cons-a.cons));
   const LIM=500;
-  B.innerHTML=lista.slice(0,LIM).map(x=>`<tr><td>${esc(x.c??"")}</td><td class="name">${esc(x.n??"")}</td><td>${esc(x.u??"")}</td><td>${esc(x.emp)}</td><td class="n">${fm1(x.s)}</td><td class="n">${fm1(x.cons)}</td><td class="n">${fm1(x.men)}</td><td class="n">${x.rot==null?"—":fm1(x.rot)}</td><td class="n">${x.dias==null?"—":nf(x.dias)}</td><td>${x.cl}</td></tr>`).join("");
+  B.innerHTML=lista.slice(0,LIM).map(x=>`<tr><td>${esc(x.c??"")}</td><td class="name">${esc(x.n??"")}</td><td>${esc(grp(x.c))}</td><td>${esc(x.u??"")}</td><td>${esc(x.emp)}</td><td class="n">${fm1(x.s)}</td><td class="n">${fm1(x.cons)}</td><td class="n">${fm1(x.men)}</td><td class="n">${x.rot==null?"—":fm1(x.rot)}</td><td class="n">${x.dias==null?"—":nf(x.dias)}</td><td>${x.cl}</td></tr>`).join("");
   { const ts=lista.reduce((t,x)=>t+x.s,0), tc=lista.reduce((t,x)=>t+x.cons,0), tm=lista.reduce((t,x)=>t+x.men,0);
-    $("rFoot").innerHTML=lista.length?`<tr><td>Total</td><td>${nf(lista.length)} materiales</td><td></td><td></td><td class="n">${fm1(ts)}</td><td class="n">${fm1(tc)}</td><td class="n">${fm1(tm)}</td><td></td><td></td><td></td></tr>`:"" }
+    $("rFoot").innerHTML=lista.length?`<tr><td>Total</td><td>${nf(lista.length)} materiales</td><td></td><td></td><td></td><td class="n">${fm1(ts)}</td><td class="n">${fm1(tc)}</td><td class="n">${fm1(tm)}</td><td></td><td></td><td></td></tr>`:"" }
   E.style.display=lista.length?"none":"block"; if(!lista.length) E.textContent="Sin materiales para este criterio.";
   $("rCount").textContent=`${nf(lista.length)} materiales`+(lista.length>LIM?` · mostrando los primeros ${LIM} (el Excel trae todos)`:"");
 }
@@ -724,7 +728,7 @@ function setGD(g){ GD=g; renderGer(); if(g){ const c=$("gDet"); c.scrollIntoView
 function gbars(id,data,fmt,tot){ /* data: [{l,v,c,t,g}] g = seleccion que abre el detalle */
   const el=$(id); if(!data.length){el.innerHTML='<div class="empty" style="padding:16px">Sin datos</div>';return}
   const mx=Math.max(...data.map(d=>d.v))||1;
-  el.innerHTML=data.map((d,i)=>`<div class="hb${sameG(d.g)?" sel":""}" data-i="${i}" title="Clic para ver el detalle"><span class="lb">${d.dot?dotF(d.dot):""}${esc(d.l)}</span><span class="tr"><span class="fl" style="width:${(Math.max(d.v,0)/mx*100).toFixed(1)}%;${d.c?"background:"+d.c:""}"></span></span><span class="v">${fmt(d.v)}</span></div>`).join("")+totRow(fmt,tot,data);
+  el.innerHTML=data.map((d,i)=>`<div class="hb${d.s?" dos":""}${sameG(d.g)?" sel":""}" data-i="${i}" title="Clic para ver el detalle"><span class="lb">${d.dot?dotF(d.dot):""}${esc(d.l)}${d.s?`<small>${esc(d.s)}</small>`:""}</span><span class="tr"><span class="fl" style="width:${(Math.max(d.v,0)/mx*100).toFixed(1)}%;${d.c?"background:"+d.c:""}"></span></span><span class="v">${fmt(d.v)}</span></div>`).join("")+totRow(fmt,tot,data);
   el.onmousemove=e=>{const r=e.target.closest(".hb"); if(!r) return hideTip(); const d=data[+r.dataset.i]; showTip(e,d.t||`${d.l}: ${fmt(d.v)}`)};
   el.onmouseleave=hideTip;
   el.onclick=e=>{const r=e.target.closest(".hb"); if(!r) return; const d=data[+r.dataset.i]; if(d.g) setGD(sameG(d.g)?null:d.g)};
@@ -786,12 +790,12 @@ Object.keys(KG).forEach(id=>$(id).onclick=()=>{ if(!G) return; setGD(sameG(KG[id
 function detalleG(){
   const box=$("gDet"); if(!GD||!G){ box.style.display="none"; return }
   box.style.display=""; $("gDetChip").textContent=GD.l;
-  const R=G.R, cols=[["Cód. SAP",x=>esc(x.c??"")],["Descripción",x=>esc(x.n??""),"name"],["Und.",x=>esc(x.u??"")],["Empresa",x=>esc(x.emp)],["Familia",x=>dotF(x.fam)+esc(x.fam||"")],["Stock",x=>fm1(x.s),"n"],["Consumo "+R.dias+" días",x=>fm1(x.cons),"n"],["Prom. mensual",x=>fm1(x.men),"n"],["Cobertura (meses)",x=>x.cob==null?"—":gf(x.cob),"n"],["Estatus",x=>`<span style="color:${GCOL[x.cl]};font-weight:600">${x.cl}</span>`]];
+  const R=G.R, cols=[["Cód. SAP",x=>esc(x.c??"")],["Descripción",x=>esc(x.n??""),"name"],["Und.",x=>esc(x.u??"")],["Empresa",x=>esc(x.emp)],["Grupo de artículo",x=>dotF(x.fam)+esc(x.fam||"")],["Stock",x=>fm1(x.s),"n"],["Consumo "+R.dias+" días",x=>fm1(x.cons),"n"],["Prom. mensual",x=>fm1(x.men),"n"],["Cobertura (meses)",x=>x.cob==null?"—":gf(x.cob),"n"],["Estatus",x=>`<span style="color:${GCOL[x.cl]};font-weight:600">${x.cl}</span>`]];
   if(GD.item){
     const it=G.base0.find(x=>x.k===GD.item), [id,cod]=GD.item.split("|"), e=CONS.map.get(GD.item);
     const alm=rows.filter(r=>String(r.codeSap)===cod&&String(empId(r.sucursal))===id&&r.stock>0).sort((a,b)=>b.stock-a.stock);
     const off=CONS.meses.length-R.N;
-    $("gDetBody").innerHTML=(it?`<p style="margin:0 0 8px"><b>${esc(it.c)} · ${esc(it.n)}</b> (${esc(it.emp)}) — Stock total ${fm1(it.s)} ${esc(it.u||"")} · Consumo ${R.dias} d: ${fm1(it.cons)} · Prom. mensual ${fm1(it.men)} · Cobertura ${it.cob==null?"—":gf(it.cob)} meses · Estatus <b style="color:${GCOL[it.cl]}">${it.cl}</b></p>`:"")+
+    $("gDetBody").innerHTML=(it?`<p style="margin:0 0 8px"><b>${esc(it.c)} · ${esc(it.n)}</b> (${esc(it.emp)}) · ${esc(grp(it.c))} — Stock total ${fm1(it.s)} ${esc(it.u||"")} · Consumo ${R.dias} d: ${fm1(it.cons)} · Prom. mensual ${fm1(it.men)} · Cobertura ${it.cob==null?"—":gf(it.cob)} meses · Estatus <b style="color:${GCOL[it.cl]}">${it.cl}</b></p>`:"")+
       `<div class="grid2"><div class="scroll"><table><thead><tr><th>Almacén</th><th class="n">Stock</th></tr></thead><tbody>${alm.map(r=>`<tr><td>${esc(r.bodega)}</td><td class="n">${fm1(r.stock)}</td></tr>`).join("")||'<tr><td colspan="2">Sin stock en los almacenes.</td></tr>'}</tbody><tfoot><tr><td>Total</td><td class="n">${fm1(alm.reduce((t,r)=>t+r.stock,0))}</td></tr></tfoot></table></div>
       <div class="scroll"><table><thead><tr><th>Mes</th><th class="n">Consumo</th></tr></thead><tbody>${CONS.meses.map((m,i)=>`<tr${i>=off?"":' style="opacity:.55"'}><td>${mlab(m)}</td><td class="n">${fm1(e?e.m[i]:0)}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total período elegido</td><td class="n">${fm1(e?e.m.slice(off).reduce((t,v)=>t+v,0):0)}</td></tr></tfoot></table></div></div>`;
     $("gDetTot").textContent=`${alm.length} almacenes con stock`; $("gDetNote").textContent="Los meses atenuados quedan fuera del período elegido."; return }
@@ -874,10 +878,10 @@ function renderGer(){
   $("gc4").onclick=e=>{const g=e.target.closest("g[data-i]"); if(!g) return; const i=+g.dataset.i, gg={l:"Con consumo en "+mlab(ms[i]),u:"sel",fn:(x,c)=>{const e2=CONS.map.get(x.k); return !!e2&&e2.m[c.off+i]>0},sort:(a,b)=>((CONS.map.get(b.k)?.m[off+i])||0)-((CONS.map.get(a.k)?.m[off+i])||0)}; setGD(sameG(gg)?null:gg)};
   /* 5-8. top 10 (clic = ficha del material) */
   const lb=x=>`${x.c} · ${x.n} (${x.emp})`, item=x=>({l:"Material "+lb(x),item:x.k}), top=a=>a.slice(0,10);
-  gbars("gc5",top(sel.filter(x=>x.cons>0).sort((a,b)=>b.cons-a.cons)).map(x=>({l:lb(x),v:x.cons,dot:x.fam,g:item(x),t:`${lb(x)}: ${fm1(x.cons)} ${x.u||""} en ${R.dias} días · stock ${fm1(x.s)}`})),fm1,{l:"Total Top 10 (unidades mezcladas)"});
-  gbars("gc6",top(sel.filter(x=>x.cons>0&&x.s>0).sort((a,b)=>a.cob-b.cob||b.cons-a.cons)).map(x=>({l:lb(x),v:x.cob,c:GCOL["Sin movimiento"],dot:x.fam,g:item(x),t:`${lb(x)}: stock ${fm1(x.s)} ${x.u||""}, consumo/mes ${fm1(x.men)} → ${gf(x.cob)} meses`})),gf,{l:"Total materiales listados",v:Math.min(10,sel.filter(x=>x.cons>0&&x.s>0).length),f:nf});
-  gbars("gc7",top(sel.filter(x=>x.cl==="Sin movimiento").sort((a,b)=>b.s-a.s)).map(x=>({l:lb(x),v:x.s,c:GCOL["Sin movimiento"],dot:x.fam,g:item(x),t:`${lb(x)}: ${fm1(x.s)} ${x.u||""} sin consumo en ${R.dias} días`})),fm1,{l:"Total Top 10 (unidades mezcladas)"});
-  gbars("gc8",top(sel.filter(x=>x.cons>0&&x.s>0).sort((a,b)=>b.cob-a.cob)).map(x=>({l:lb(x),v:x.cob,c:GCOL["Baja"],dot:x.fam,g:item(x),t:`${lb(x)}: stock ${fm1(x.s)} ${x.u||""} → ${gf(x.cob)} meses de consumo`})),gf,{l:"Total materiales listados",v:Math.min(10,sel.filter(x=>x.cons>0&&x.s>0).length),f:nf});
+  gbars("gc5",top(sel.filter(x=>x.cons>0).sort((a,b)=>b.cons-a.cons)).map(x=>({l:lb(x),s:x.fam,v:x.cons,dot:x.fam,g:item(x),t:`${lb(x)}: ${fm1(x.cons)} ${x.u||""} en ${R.dias} días · stock ${fm1(x.s)}`})),fm1,{l:"Total Top 10 (unidades mezcladas)"});
+  gbars("gc6",top(sel.filter(x=>x.cons>0&&x.s>0).sort((a,b)=>a.cob-b.cob||b.cons-a.cons)).map(x=>({l:lb(x),s:x.fam,v:x.cob,c:GCOL["Sin movimiento"],dot:x.fam,g:item(x),t:`${lb(x)}: stock ${fm1(x.s)} ${x.u||""}, consumo/mes ${fm1(x.men)} → ${gf(x.cob)} meses`})),gf,{l:"Total materiales listados",v:Math.min(10,sel.filter(x=>x.cons>0&&x.s>0).length),f:nf});
+  gbars("gc7",top(sel.filter(x=>x.cl==="Sin movimiento").sort((a,b)=>b.s-a.s)).map(x=>({l:lb(x),s:x.fam,v:x.s,c:GCOL["Sin movimiento"],dot:x.fam,g:item(x),t:`${lb(x)}: ${fm1(x.s)} ${x.u||""} sin consumo en ${R.dias} días`})),fm1,{l:"Total Top 10 (unidades mezcladas)"});
+  gbars("gc8",top(sel.filter(x=>x.cons>0&&x.s>0).sort((a,b)=>b.cob-a.cob)).map(x=>({l:lb(x),s:x.fam,v:x.cob,c:GCOL["Baja"],dot:x.fam,g:item(x),t:`${lb(x)}: stock ${fm1(x.s)} ${x.u||""} → ${gf(x.cob)} meses de consumo`})),gf,{l:"Total materiales listados",v:Math.min(10,sel.filter(x=>x.cons>0&&x.s>0).length),f:nf});
   detalleG();
 }
 
@@ -895,8 +899,9 @@ const FIELDS=[
  {k:"camp",t:"Campamento",get:r=>{const c=metaAlm(r).camp; return M.camp[c]?`${c} · ${M.camp[c]}`:c}},
  {k:"bod",t:"Almacén",get:r=>r.bodega},
  {k:"tipo",t:"Tipo de almacén",get:r=>metaAlm(r).tipo},
+ {k:"grp",t:"Grupo de artículo",get:r=>grp(r.codeSap)},
  {k:"und",t:"Unidad",get:r=>r.unidad||"(sin unidad)"}];
-const FILT={emp:new Set(),cen:new Set(),camp:new Set(),bod:new Set(),tipo:new Set(),und:new Set(),codes:"",q:"",min:"",max:""};
+const FILT={grp:new Set(),emp:new Set(),cen:new Set(),camp:new Set(),bod:new Set(),tipo:new Set(),und:new Set(),codes:"",q:"",min:"",max:""};
 const OPTS={}, BUSCA={};
 function calc(skip){ /* skip = filtro que se ignora (la comparacion ignora el de almacen) */
   const sk=Array.isArray(skip)?skip:[skip], cs=FILT.codes.split(/[\s,;]+/).filter(Boolean), q=norm(FILT.q),
@@ -1035,11 +1040,11 @@ function renderComp(){
   $("p1").textContent=nf(d.out.filter(x=>x.enA).length); $("p2").textContent=nf(d.out.filter(x=>x.enB).length);
   $("p3").textContent=nf(d.out.filter(x=>x.enA&&x.enB).length); $("p4").textContent=nf(d.out.filter(x=>x.dif!==0).length);
   const LIM=500, fm=v=>v.toLocaleString("es-EC");
-  body.innerHTML=lista.slice(0,LIM).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${esc(x.name??"")}</td><td>${x.unidad??""}</td>
+  body.innerHTML=lista.slice(0,LIM).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${esc(x.name??"")}</td><td>${esc(grp(x.codeSap))}</td><td>${x.unidad??""}</td>
     <td class="n">${x.enA?fm(x.a):'<span class="only">—</span>'}</td><td class="n">${x.enB?fm(x.b):'<span class="only">—</span>'}</td>
     <td class="n ${x.dif>0?"dif-p":x.dif<0?"dif-n":""}">${x.dif>0?"+":""}${fm(x.dif)}</td></tr>`).join("");
   { const sa=lista.reduce((t,x)=>t+(x.enA?x.a:0),0), sb=lista.reduce((t,x)=>t+(x.enB?x.b:0),0), sd=lista.reduce((t,x)=>t+x.dif,0);
-    $("cFoot").innerHTML=lista.length?`<tr><td>Total</td><td>${nf(lista.length)} materiales</td><td></td><td class="n">${fm(sa)}</td><td class="n">${fm(sb)}</td><td class="n">${sd>0?"+":""}${fm(sd)}</td></tr>`:"" }
+    $("cFoot").innerHTML=lista.length?`<tr><td>Total</td><td>${nf(lista.length)} materiales</td><td></td><td></td><td class="n">${fm(sa)}</td><td class="n">${fm(sb)}</td><td class="n">${sd>0?"+":""}${fm(sd)}</td></tr>`:"" }
   E.style.display=lista.length?"none":"block"; if(!lista.length) E.textContent="Sin materiales para este criterio.";
   $("cCount").textContent=`${nf(lista.length)} materiales`+(lista.length>LIM?` · mostrando los primeros ${LIM} (el Excel trae todos)`:"");
 }
@@ -1066,9 +1071,9 @@ async function exportarExcel(){
   try{ await cargarXLSX(); }catch(e){prog(e.message);return}
   const R=vis(), wb=XLSX.utils.book_new(), cols=a=>a.map(w=>({wch:w}));
   /* 1. Inventario filtrado */
-  const inv=R.map(r=>{const m=metaAlm(r);return {"Cód. SAP":r.codeSap,"Cód. interno":r.code,"Descripción":r.name,"Unidad":r.unidad,
+  const inv=R.map(r=>{const m=metaAlm(r);return {"Cód. SAP":r.codeSap,"Cód. interno":r.code,"Descripción":r.name,"Grupo de artículo":r.grupo,"Unidad":r.unidad,
     "Empresa":r.sucursal,"Centro":r.centro,"Campamento":m.camp,"Tipo de almacén":m.tipo,"Almacén":r.bodega,"Stock":r.stock,"Precio USD":r.precio??"","Valor USD":r.valor??""}});
-  let ws=XLSX.utils.json_to_sheet(inv); ws["!cols"]=cols([12,22,48,8,14,26,12,16,26,10,12,14]); ws["!autofilter"]={ref:ws["!ref"]}; XLSX.utils.book_append_sheet(wb,ws,"Inventario");
+  let ws=XLSX.utils.json_to_sheet(inv); ws["!cols"]=cols([12,22,48,34,8,14,26,12,16,26,10,12,14]); ws["!autofilter"]={ref:ws["!ref"]}; XLSX.utils.book_append_sheet(wb,ws,"Inventario");
   /* 2. Resumen por almacen */
   const pa=new Map(); for(const r of R){const m=metaAlm(r),x=pa.get(r.bodega)||pa.set(r.bodega,{e:r.sucursal,c:m.camp,t:m.tipo,mat:new Set(),u:0}).get(r.bodega); x.mat.add(r.idItem); x.u+=r.stock}
   ws=XLSX.utils.json_to_sheet([...pa].sort((a,b)=>b[1].mat.size-a[1].mat.size).map(([b,x])=>({"Almacén":b,"Empresa":x.e,"Campamento":x.c,"Tipo de almacén":x.t,
@@ -1077,18 +1082,18 @@ async function exportarExcel(){
   /* 3. Matriz material x almacen */
   const bods=[...new Set(R.map(r=>r.bodega))].sort(), idx=new Map(bods.map((b,i)=>[b,i])), mat=new Map();
   for(const r of R){const x=mat.get(r.idItem)||mat.set(r.idItem,{c:r.codeSap,n:r.name,u:r.unidad,v:new Array(bods.length).fill(0)}).get(r.idItem); x.v[idx.get(r.bodega)]+=r.stock}
-  const aoa=[["Cód. SAP","Descripción","Unidad",...bods,"Total"]];
-  for(const x of [...mat.values()].sort((a,b)=>String(a.c).localeCompare(b.c))) aoa.push([x.c,x.n,x.u,...x.v.map(v=>v||""),x.v.reduce((a,b)=>a+b,0)]);
-  ws=XLSX.utils.aoa_to_sheet(aoa); ws["!cols"]=cols([12,48,8,...bods.map(()=>14),10]); ws["!freeze"]={xSplit:3,ySplit:1}; XLSX.utils.book_append_sheet(wb,ws,"Matriz material x almacén");
+  const aoa=[["Cód. SAP","Descripción","Grupo de artículo","Unidad",...bods,"Total"]];
+  for(const x of [...mat.values()].sort((a,b)=>String(a.c).localeCompare(b.c))) aoa.push([x.c,x.n,grp(x.c),x.u,...x.v.map(v=>v||""),x.v.reduce((a,b)=>a+b,0)]);
+  ws=XLSX.utils.aoa_to_sheet(aoa); ws["!cols"]=cols([12,48,34,8,...bods.map(()=>14),10]); ws["!freeze"]={xSplit:4,ySplit:1}; XLSX.utils.book_append_sheet(wb,ws,"Matriz material x almacén");
   /* 4. Comparacion (si hay dos almacenes elegidos) */
   const cmp=datosComp();
-  if(cmp){ ws=XLSX.utils.json_to_sheet(cmp.out.map(x=>({"Cód. SAP":x.codeSap,"Descripción":x.name,"Unidad":x.unidad,
+  if(cmp){ ws=XLSX.utils.json_to_sheet(cmp.out.map(x=>({"Cód. SAP":x.codeSap,"Descripción":x.name,"Grupo de artículo":grp(x.codeSap),"Unidad":x.unidad,
       ["A: "+cmp.a]:x.enA?x.a:"",["B: "+cmp.b]:x.enB?x.b:"","Diferencia (A − B)":x.dif,"Situación":x.enA&&x.enB?"En ambos":x.enA?"Solo en A":"Solo en B"})));
-    ws["!cols"]=cols([12,48,8,26,26,16,12]); XLSX.utils.book_append_sheet(wb,ws,"Comparación"); }
+    ws["!cols"]=cols([12,48,34,8,26,26,16,12]); XLSX.utils.book_append_sheet(wb,ws,"Comparación"); }
   /* 5a. Rotacion (si se cargo el consumo) */
-  if(CONS){ const RR=calcRot(); ws=XLSX.utils.json_to_sheet(RR.filas.filter(x=>ROTCL.has(x.cl)).sort((a,b)=>b.cons-a.cons).map(x=>({"Cód. SAP":x.c,"Descripción":x.n,"Unidad":x.u,"Empresa":x.emp,"Stock hoy":x.s,"Precio USD":M.precios[x.c]??"","Valor stock USD":M.precios[x.c]==null?"":M.precios[x.c]*x.s,
+  if(CONS){ const RR=calcRot(); ws=XLSX.utils.json_to_sheet(RR.filas.filter(x=>ROTCL.has(x.cl)).sort((a,b)=>b.cons-a.cons).map(x=>({"Cód. SAP":x.c,"Descripción":x.n,"Grupo de artículo":grp(x.c),"Unidad":x.u,"Empresa":x.emp,"Stock hoy":x.s,"Precio USD":M.precios[x.c]??"","Valor stock USD":M.precios[x.c]==null?"":M.precios[x.c]*x.s,
       [`Consumo ${RR.dias} días`]:x.cons,"Promedio mensual":x.men,"Rotación anual (veces)":x.rot==null?"":x.rot,"Días de inventario":x.dias==null?"":Math.round(x.dias),"Cobertura (meses)":x.cob==null?"":x.cob,"Clase":x.cl})));
-    ws["!cols"]=cols([12,48,8,14,12,16,14,18,16,16,16]); ws["!autofilter"]={ref:ws["!ref"]}; XLSX.utils.book_append_sheet(wb,ws,"Rotación"); }
+    ws["!cols"]=cols([12,48,34,8,14,12,12,14,16,14,18,16,16,16]); ws["!autofilter"]={ref:ws["!ref"]}; XLSX.utils.book_append_sheet(wb,ws,"Rotación"); }
   /* 5. Filtros y notas */
   const nf2=descFiltros(), info=[["Inventario de existencias"],["Generado",new Date().toLocaleString("es-EC")],["Corte de datos",corte?corte.toLocaleString("es-EC"):""],
     ["Usuario",sessionStorage.getItem("nat_name")||""],["Registros exportados",R.length],["Registros cargados",rows.length],[],["Filtros aplicados"],
@@ -1111,17 +1116,17 @@ function filtered(){
 function render(){
   $("head").innerHTML=COLS.map(([k,t,n])=>`<th data-k="${k}" class="${n?"n ":""}${k===sortK?"on"+(sortD<0?" d":""):""}">${t}</th>`).join("");
   const r=filtered(),tp=Math.max(1,Math.ceil(r.length/PS));page=Math.min(page,tp);
-  $("body").innerHTML=r.slice((page-1)*PS,page*PS).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${String(x.name??"").replace(/</g,"&lt;")}</td><td>${x.unidad??""}</td><td>${x.sucursal}</td><td>${esc(x.centro)}</td><td>${esc(x.bodega)}</td><td class="n">${x.stock.toLocaleString("es-EC")}</td><td class="n">${usd(x.precio)}</td><td class="n">${usd(x.valor)}</td></tr>`).join("");
+  $("body").innerHTML=r.slice((page-1)*PS,page*PS).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${String(x.name??"").replace(/</g,"&lt;")}</td><td>${esc(x.grupo)}</td><td>${x.unidad??""}</td><td>${x.sucursal}</td><td>${esc(x.centro)}</td><td>${esc(x.bodega)}</td><td class="n">${x.stock.toLocaleString("es-EC")}</td><td class="n">${usd(x.precio)}</td><td class="n">${usd(x.valor)}</td></tr>`).join("");
   $("empty").style.display=r.length?"none":"block";
   if(rows.length&&!r.length)$("empty").textContent="Sin resultados.";
   $("k1").textContent=new Set(r.map(x=>x.codeSap)).size.toLocaleString("es-EC");
   $("k2").textContent=r.reduce((a,x)=>a+x.stock,0).toLocaleString("es-EC");
   $("k3").textContent=new Set(r.map(x=>x.bodega)).size;
   { const c=(CBOD&&REFB.get(CBOD))||corte; $("k4").textContent=c?horaL(c):"–"; }
-  $("tFoot").innerHTML=r.length?`<tr><td>Total</td><td>${new Set(r.map(x=>x.codeSap)).size.toLocaleString("es-EC")} materiales · ${r.length.toLocaleString("es-EC")} registros</td><td></td><td></td><td></td><td>${new Set(r.map(x=>x.bodega)).size} bodegas</td><td class="n">${r.reduce((a,x)=>a+x.stock,0).toLocaleString("es-EC")}</td><td></td><td class="n">${usd(r.reduce((a,x)=>a+(x.valor||0),0))}</td></tr>`:"";
+  $("tFoot").innerHTML=r.length?`<tr><td>Total</td><td>${new Set(r.map(x=>x.codeSap)).size.toLocaleString("es-EC")} materiales · ${r.length.toLocaleString("es-EC")} registros</td><td></td><td></td><td></td><td></td><td>${new Set(r.map(x=>x.bodega)).size} bodegas</td><td class="n">${r.reduce((a,x)=>a+x.stock,0).toLocaleString("es-EC")}</td><td></td><td class="n">${usd(r.reduce((a,x)=>a+(x.valor||0),0))}</td></tr>`:"";
   $("count").textContent=r.length.toLocaleString("es-EC")+" registros";$("pg").textContent=page+" / "+tp;
   $("prev").disabled=page<=1;$("next").disabled=page>=tp}
-function csv(){const r=filtered(),h=["codeSap","code","name","unidad","sucursal","centro","bodega","stock","precio","valor"],q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+function csv(){const r=filtered(),h=["codeSap","code","name","grupo","unidad","sucursal","centro","bodega","stock","precio","valor"],q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const t="\ufeff"+[h.join(",")].concat(r.map(x=>h.map(k=>q(x[k])).join(","))).join("\r\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download="existencias.csv";a.click()}
 $("head").onclick=e=>{const k=e.target.dataset.k;if(!k)return;sortD=sortK===k?-sortD:1;sortK=k;render()};
@@ -1193,7 +1198,7 @@ $("pQ").oninput=$("mQ").oninput=()=>renderDat();
 function renderDat(){
   if($("vDat").style.display==="none") return;
   const nom=nombresItem(), q=norm($("pQ").value), L=Object.keys(M.precios).sort().filter(c=>!q||norm(c+" "+(nom.get(c)||"")).includes(q));
-  $("pBody").innerHTML=L.slice(0,300).map(c=>`<tr><td>${esc(c)}</td><td class="name">${esc(nom.get(c)||"")}</td><td class="n">${usd(M.precios[c])}</td><td><button type="button" class="btn line" data-del="${esc(c)}">Quitar</button></td></tr>`).join("")||'<tr><td colspan="4">Sin precios asignados.</td></tr>';
+  $("pBody").innerHTML=L.slice(0,300).map(c=>`<tr><td>${esc(c)}</td><td class="name">${esc(nom.get(c)||"")}</td><td>${esc(grp(c))}</td><td class="n">${usd(M.precios[c])}</td><td><button type="button" class="btn line" data-del="${esc(c)}">Quitar</button></td></tr>`).join("")||'<tr><td colspan="5">Sin precios asignados.</td></tr>';
   $("pCount").textContent=`${nf(L.length)} precios`+(L.length>300?" · se muestran 300":"");
   $("pLista").innerHTML=[...catalogoStock()].slice(0,3000).map(([c,n])=>`<option value="${esc(c)}">${esc(n||"")}</option>`).join("");
   const qm=norm($("mQ").value), A=listaAlmacenes().filter(x=>!qm||norm(`${x.c} ${centroNom(x.c)} ${x.a} ${x.d}`).includes(qm));
