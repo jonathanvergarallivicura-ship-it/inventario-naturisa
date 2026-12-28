@@ -49,7 +49,7 @@ header{position:sticky;top:0;z-index:30}
 #menu button.on{background:var(--pri);color:#fff}
 body.menu-off #menu{margin-left:-260px;visibility:hidden}
 #content{width:100%;min-width:0}
-.hb.dos{grid-template-columns:minmax(150px,58%) 1fr 64px;padding:4px 0}
+.hb.dos{grid-template-columns:minmax(150px,58%) 1fr minmax(64px,auto);padding:4px 0}
 .hb .lb small{display:block;color:var(--mut);font-size:11px}
 #secc{font-weight:400;opacity:.85;font-size:14px}
 .dcard{margin-bottom:16px}.dcard .bar{margin:10px 0 0}
@@ -122,6 +122,15 @@ details.ms .ol .c{margin-left:auto;color:var(--mut);font-size:11px}
 tfoot td{position:sticky;bottom:0;background:#eaf1fb;font-weight:700;border-top:2px solid #b9d4f0;border-bottom:0}
 .tot-row{display:grid;grid-template-columns:minmax(110px,38%) 1fr 64px;gap:10px;padding:6px 0 0;margin-top:6px;border-top:2px solid #b9d4f0;font-weight:700;font-size:13px}
 .tot-row .v{text-align:right;font-variant-numeric:tabular-nums}
+#filtros .frow{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px 10px;align-items:end}
+#filtros .fld{min-width:0}
+#filtros .fld>input,#filtros .fld>select,#filtros details.ms summary{width:100%!important;min-width:0!important;height:36px}
+#filtros .frow>.btn{height:36px;width:100%}
+.kv{display:block;font-style:normal;font-size:13px;font-weight:600;color:var(--ok);margin-top:4px}
+.hb .v small,.tot-row .v small{display:block;color:var(--ok);font-size:11px;font-weight:600}
+.hb{grid-template-columns:minmax(120px,38%) 1fr minmax(64px,auto)}
+#avisoVer,#avisoPre{margin-top:10px;padding:10px 12px;border-radius:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff6e0;border:1px solid #f0d488;color:#6b4a00}
+#avisoVer[hidden],#avisoPre[hidden]{display:none}
 footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px}
 </style>
 </head>
@@ -161,7 +170,10 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
     <div class="eg">
       <div><span>Inventario (stock) actualizado al</span><b id="eInv">—</b><small id="eInvD"></small></div>
       <div><span>Consumo incluido hasta</span><b id="eCon">—</b><small id="eConD"></small></div>
+      <div><span>Valor del inventario (USD)</span><b id="eVal">—</b><small id="eValD"></small></div>
     </div>
+    <div id="avisoPre" hidden><span><b>Falta cargar los precios en este navegador.</b> Elige tu archivo PRECIOS.xlsx (Documentos › descargas excel).</span><button type="button" class="btn pri" id="ePre">Cargar precios</button></div>
+    <div id="avisoVer" hidden><span><b>Hay una versión nueva del portal.</b> Recarga la página para verla.</span><button type="button" class="btn pri" id="eVer">Recargar</button></div>
   </section>
   <div id="prog"></div>
   <section class="chart" id="filtros"><div class="frow" id="frow"></div>
@@ -186,7 +198,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
     <div class="chart" id="det" style="display:none">
       <div class="top"><b>Detalle:</b><span class="chip" id="detChip"></span>
         <button class="btn line" id="detClear">Quitar filtro</button><span class="tot" id="detTot"></span></div>
-      <div class="scroll"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th>Bodega</th><th>Empresa</th><th>Und.</th><th class="n">Stock</th></tr></thead><tbody id="detBody"></tbody><tfoot id="detFoot"></tfoot></table></div>
+      <div class="scroll"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th>Bodega</th><th>Empresa</th><th>Und.</th><th class="n">Stock</th><th class="n">Precio USD</th><th class="n">Valor USD</th></tr></thead><tbody id="detBody"></tbody><tfoot id="detFoot"></tfoot></table></div>
       <p class="hint" id="detNote"></p>
     </div>
     <p class="hint">La valorización usa los precios que asignes en «Datos y precios» (tu perfil no recibe costos de SAP). Las cantidades no se pueden sumar entre unidades distintas (und, kg, lt…).</p>
@@ -202,7 +214,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
       <div class="kpi"><b id="p3">–</b><span>En ambos almacenes</span></div>
       <div class="kpi"><b id="p4">–</b><span>Con cantidades distintas</span></div>
     </section>
-    <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th>Und.</th><th class="n" id="thA">A</th><th class="n" id="thB">B</th><th class="n">Diferencia (A − B)</th></tr></thead><tbody id="cBody"></tbody><tfoot id="cFoot"></tfoot></table>
+    <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th>Und.</th><th class="n" id="thA">A</th><th class="n" id="thB">B</th><th class="n">Diferencia (A − B)</th><th class="n">Valor A USD</th><th class="n">Valor B USD</th><th class="n">Diferencia USD</th></tr></thead><tbody id="cBody"></tbody><tfoot id="cFoot"></tfoot></table>
     <div id="cEmpty" class="empty">Esperando el inventario. Se carga solo al ingresar; si falló, pulsa «Actualizar datos».</div></div>
     <div class="foot"><span id="cCount"></span></div>
   </div>
@@ -219,7 +231,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
       <div class="kpi"><b id="r4">–</b><span>Sin movimiento (stock sin consumo)</span></div>
       <div class="kpi"><b id="r5">–</b><span>Con consumo y sin stock</span></div>
     </section>
-    <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th>Und.</th><th>Empresa</th><th class="n">Stock</th><th class="n" id="rhC">Consumo</th><th class="n" title="Consumo total del período dividido entre los meses: es un promedio, por eso puede tener decimales">Promedio mensual</th><th class="n">Rotación anual (veces)</th><th class="n">Días de inventario</th><th>Clase</th></tr></thead><tbody id="rBody"></tbody><tfoot id="rFoot"></tfoot></table>
+    <div class="card"><table><thead><tr><th>Cód. SAP</th><th>Descripción</th><th>Grupo de artículo</th><th>Und.</th><th>Empresa</th><th class="n">Stock</th><th class="n" id="rhC">Consumo</th><th class="n" title="Consumo total del período dividido entre los meses: es un promedio, por eso puede tener decimales">Promedio mensual</th><th class="n">Rotación anual (veces)</th><th class="n">Días de inventario</th><th>Clase</th><th class="n">Precio USD</th><th class="n">Valor stock USD</th></tr></thead><tbody id="rBody"></tbody><tfoot id="rFoot"></tfoot></table>
     <div id="rEmpty" class="empty">Esperando el inventario. Se carga solo al ingresar; si falló, pulsa «Actualizar datos».</div></div>
     <div class="foot"><span id="rCount"></span></div>
     <p class="hint">Consumo = salidas de SAP por empresa: movimiento 261 (a orden) y, en repuestos 13… y 14…, también 201 (a centro de costo). Validado contra MB51: noviembre coincide en el 99,9 % de los repuestos y el SKU 13011184 cuadra exacto con SAP en el año (1.300). El «Promedio mensual» es consumo ÷ meses, por eso puede tener decimales; el consumo total sí es el de SAP. Para los códigos 15… el servicio no suma el 201, así que su consumo puede quedar corto. Solo incluye los materiales del catálogo de existencias (13…, 14…, 15…), no insumos ni producto terminado. Clases por cobertura (stock ÷ consumo mensual): Alta ≤ 3 meses, Media 3–12, Baja &gt; 12, Sin movimiento = hay stock y ningún consumo en el período. El stock es el de hoy, no un promedio del período.</p>
@@ -255,7 +267,7 @@ footer.pie{text-align:center;color:var(--mut);font-size:12px;padding:18px 0 28px
         <div class="chart"><h3>Estatus por familia de artículos</h3><p>Top 15 familias (grupo de material) por cantidad, con el reparto de estatus. Clic en un tramo o en la familia para ver los materiales.</p><div id="gc9"></div></div>
         <div class="chart"><h3>Cobertura de inventario</h3><p>Materiales según los meses de consumo que cubre su stock actual. Clic para ver el detalle.</p><div id="gc3"></div></div>
         <div class="chart"><h3>Materiales con consumo por mes</h3><p>Materiales distintos con salidas en cada mes (* = mes en curso, parcial). Clic en una columna para ver cuáles.</p><div id="gc4"></div></div>
-        <div class="chart"><h3>Mayor consumo del período</h3><p>Top 10 por unidades consumidas. Clic para ver stock por almacén y consumo mensual.</p><div id="gc5"></div></div>
+        <div class="chart"><h3>Mayor consumo del período</h3><p>Top 10 por unidades consumidas; en verde, el valor de lo consumido. Clic para ver stock por almacén y consumo mensual.</p><div id="gc5"></div></div>
         <div class="chart"><h3>Riesgo de quiebre</h3><p>Top 10 con menor cobertura (meses que alcanza el stock). Clic para ver el detalle.</p><div id="gc6"></div></div>
         <div class="chart"><h3>Stock sin movimiento</h3><p>Top 10 con más unidades paradas. Clic para ver el detalle.</p><div id="gc7"></div></div>
         <div class="chart"><h3>Mayor cobertura (sobre-stock)</h3><p>Top 10 con más meses de inventario. Clic para ver el detalle.</p><div id="gc8"></div></div>
@@ -512,7 +524,31 @@ function pintarEstado(){
   $("eCon").textContent=m?fechaL(new Date(m.y,m.m-1,m.dias)):CARGANDO?"Cargando…":"—";
   $("eConD").textContent=m?`Desde enero de 2026 · consultado el ${fechaL(CONSTS)}, ${horaL(CONSTS)}`:"";
   $("upd").disabled=CARGANDO; $("go").disabled=CARGANDO;
+  pintarValor();
 }
+/* valor del inventario (segun filtros) en el cuadro superior, visible en todas las secciones */
+const hayPrecios=()=>Object.keys(M.sap).length+Object.keys(M.precios).length>0;
+function pintarValor(){
+  const R=rows.length?vis():[], c=R.filter(r=>r.valor!=null);
+  $("eVal").textContent=c.length?usd(c.reduce((t,r)=>t+r.valor,0)):"—";
+  $("eValD").textContent=!rows.length?"":!hayPrecios()?"Sin precios cargados":`${nf(c.length)} de ${nf(R.length)} registros con precio`+(R.length<rows.length?" (según filtros)":"");
+  $("avisoPre").hidden=hayPrecios();
+}
+$("ePre").onclick=()=>$("dFile").click();
+/* aviso cuando la pagina abierta es mas vieja que la publicada */
+const VERSION="20261228-7";
+async function revisarVersion(){
+  if(location.protocol!=="https:") return;
+  try{ const h=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text(); const m=h.match(/const VERSION="([^"]+)"/); if(m&&m[1]!==VERSION) $("avisoVer").hidden=false }catch(e){}
+}
+$("eVer").onclick=()=>location.replace(location.pathname+"?v="+Date.now());
+setInterval(revisarVersion,180000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) revisarVersion() });
+
+/* ===== valorizacion de tarjetas y graficos ===== */
+const sumaVal=l=>{ let t=0,n=0; for(const x of l) if(x.val!=null){t+=x.val;n++} return n?usd(t):null };
+const sumaValor=l=>{ let t=0,n=0; for(const x of l) if(x.valor!=null){t+=x.valor;n++} return n?usd(t):null };
+function puDe(x){ if(x.val!=null&&x.s>0) return x.val/x.s; const d=CENTRO_EMP[String(x.emp||"").toLowerCase().replace(/[^a-z]/g,"")]; return precioDe(String(x.c),d?d+"000":"") }
+function kv(id,txt){ const el=$(id).parentElement; let e=el.querySelector(".kv"); if(!e){ e=document.createElement("em"); e.className="kv"; el.appendChild(e) } e.textContent=txt||""; }
 async function cargarTodo(){
   if(CARGANDO) return;
   const s=SES; CARGANDO=true; PASO="catálogo y bodegas (1 de 3)"; pintarEstado();
@@ -533,14 +569,14 @@ function showTip(e,t){tip.textContent=t;tip.style.display="block";tip.style.left
 function hideTip(){tip.style.display="none"}
 let DF=null, DM=null; // filtro activo del dashboard y mapa material->set de bodegas
 function sameF(a,b){return a&&b&&a.t===b.t&&a.v===b.v}
-const totRow=(fmt,tot,data)=>{ const t=tot||{}, v=t.v!=null?t.v:data.reduce((a,d)=>a+d.v,0); return `<div class="tot-row"><span>${esc(t.l||"Total")}</span><span></span><span class="v">${(t.f||fmt)(v)}</span></div>` };
+const totRow=(fmt,tot,data)=>{ const t=tot||{}, v=t.v!=null?t.v:data.reduce((a,d)=>a+d.v,0); return `<div class="tot-row"><span>${esc(t.l||"Total")}</span><span></span><span class="v">${(t.f||fmt)(v)}${t.m?`<small>${t.m}</small>`:""}</span></div>` };
 const grp=c=>famDe(c).g; /* grupo de articulo: NOMBRE · codigo SAP */
 function bars(id,data,fmt,tot){ // data: [{l,v,t,f}]; se muestra de mayor a menor; f = filtro al hacer clic
   data=[...data].sort((a,b)=>b.v-a.v);
   const el=$(id); if(!data.length){el.innerHTML='<div class="empty" style="padding:16px">Sin datos</div>';return}
   const mx=Math.max(...data.map(d=>d.v))||1;
   el.innerHTML=data.map((d,i)=>`<div class="hb${d.s?" dos":""}${sameF(DF,d.f)?" sel":""}" data-i="${i}" title="Clic para ver el detalle"><span class="lb">${String(d.l).replace(/</g,"&lt;")}${d.s?`<small>${esc(d.s)}</small>`:""}</span>
-    <span class="tr"><span class="fl" style="width:${(d.v/mx*100).toFixed(1)}%"></span></span><span class="v">${fmt(d.v)}</span></div>`).join("")+totRow(fmt,tot,data);
+    <span class="tr"><span class="fl" style="width:${(d.v/mx*100).toFixed(1)}%"></span></span><span class="v">${fmt(d.v)}${d.m?`<small>${d.m}</small>`:""}</span></div>`).join("")+totRow(fmt,tot,data);
   el.onmousemove=e=>{const r=e.target.closest(".hb"); if(!r)return hideTip(); const d=data[+r.dataset.i]; showTip(e,d.t||`${d.l}: ${fmt(d.v)}`)};
   el.onmouseleave=hideTip;
   el.onclick=e=>{const r=e.target.closest(".hb"); if(!r)return; const d=data[+r.dataset.i]; if(d.f) setDF(sameF(DF,d.f)?null:d.f)};
@@ -565,8 +601,8 @@ function setDF(f,quiet){
   const tot=r.reduce((a,x)=>a+x.stock,0), un=new Set(r.map(x=>x.unidad));
   $("detTot").textContent=`${nf(r.length)} registros · ${new Set(r.map(x=>x.idItem)).size} materiales`+(un.size===1?` · ${nf(tot)} ${[...un][0]||""} en total`:"");
   const LIM=500;
-  $("detBody").innerHTML=r.slice(0,LIM).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${String(x.name??"").replace(/</g,"&lt;")}</td><td>${esc(grp(x.codeSap))}</td><td>${x.bodega}</td><td>${x.sucursal}</td><td>${x.unidad??""}</td><td class="n">${x.stock.toLocaleString("es-EC")}</td></tr>`).join("");
-  $("detFoot").innerHTML=`<tr><td>Total</td><td>${nf(new Set(r.map(x=>x.idItem)).size)} materiales</td><td></td><td>${nf(new Set(r.map(x=>x.bodega)).size)} bodegas</td><td></td><td></td><td class="n">${nf(tot)}</td></tr>`;
+  $("detBody").innerHTML=r.slice(0,LIM).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${String(x.name??"").replace(/</g,"&lt;")}</td><td>${esc(grp(x.codeSap))}</td><td>${x.bodega}</td><td>${x.sucursal}</td><td>${x.unidad??""}</td><td class="n">${x.stock.toLocaleString("es-EC")}</td><td class="n">${usd(x.precio)}</td><td class="n">${usd(x.valor)}</td></tr>`).join("");
+  $("detFoot").innerHTML=`<tr><td>Total</td><td>${nf(new Set(r.map(x=>x.idItem)).size)} materiales</td><td></td><td>${nf(new Set(r.map(x=>x.bodega)).size)} bodegas</td><td></td><td></td><td class="n">${nf(tot)}</td><td></td><td class="n">${sumaValor(r)||"—"}</td></tr>`;
   $("detNote").textContent=(r.length>LIM?`Mostrando los primeros ${LIM} de ${nf(r.length)}. `:"")+
     "Compara con SAP (MMBE/MB52): si falta algún almacén, esta web consulta los almacenes donde se detectó stock real (no los 496 del portal) y trae un almacén por consulta.";
   if(!quiet) c.scrollIntoView({behavior:"smooth",block:"nearest"});
@@ -591,13 +627,17 @@ function renderDash(){
   set("d1",nf(mat.size)); set("d2",bod.size); set("d3",nf(R.length));
   set("d4",nf([...mat.values()].filter(s=>s.size===1).length));
   [["kd1","m"],["kd2","b"],["kd3","r"],["kd4","1"]].forEach(([id,v])=>$(id).classList.toggle("sel",!!DF&&DF.v===v&&(DF.t==="todos"||DF.t==="unica")));
+  const vBod=new Map(), vItem=new Map(), vDisp=new Map();
+  for(const r of R){ if(r.valor==null) continue; vBod.set(r.bodega,(vBod.get(r.bodega)||0)+r.valor); vItem.set(r.idItem,(vItem.get(r.idItem)||0)+r.valor); const k=dispKey(mat.get(r.idItem).size); vDisp.set(k,(vDisp.get(k)||0)+r.valor) }
+  const din=(m,k)=>m.has(k)?usd(m.get(k)):null, vT=sumaValor(R);
+  kv("d1",vT); kv("d2",vT); kv("d3",vT); kv("d4",sumaValor(R.filter(r=>mat.get(r.idItem).size===1)));
   { const pc=new Map(); for(const r of R) if(r.valor!=null) pc.set(r.centro,(pc.get(r.centro)||0)+r.valor);
     bars("c5",[...pc].map(([l,v])=>({l,v})),usd,{l:"Total valorizado"}) }
-  bars("c1",[...bod].map(([l,s])=>({l,v:s.size,f:{t:"bodega",v:l,l:"Bodega "+l}})).sort((a,b)=>b.v-a.v).slice(0,15),nf,{l:"Total materiales distintos con stock",v:mat.size});
-  bars("c2",[...matU].sort((a,b)=>b[1].v-a[1].v).slice(0,15).map(([id,m])=>({l:`${m.c} · ${m.n}`,s:grp(m.c),v:m.v,t:`${m.c} · ${m.n} — ${grp(m.c)}: ${nf(m.v)} ${m.u||""}`,f:{t:"item",v:id,l:`${m.c} · ${m.n}`}})),nf,{l:"Total unidades (todos los materiales)",v:[...matU.values()].reduce((a,m)=>a+m.v,0)});
+  bars("c1",[...bod].map(([l,s])=>({l,v:s.size,m:din(vBod,l),f:{t:"bodega",v:l,l:"Bodega "+l}})).sort((a,b)=>b.v-a.v).slice(0,15),nf,{l:"Total materiales distintos con stock",v:mat.size,m:vT});
+  bars("c2",[...matU].sort((a,b)=>b[1].v-a[1].v).slice(0,15).map(([id,m])=>({l:`${m.c} · ${m.n}`,s:grp(m.c),v:m.v,m:din(vItem,id),t:`${m.c} · ${m.n} — ${grp(m.c)}: ${nf(m.v)} ${m.u||""}`,f:{t:"item",v:id,l:`${m.c} · ${m.n}`}})),nf,{l:"Total unidades (todos los materiales)",m:vT,v:[...matU.values()].reduce((a,m)=>a+m.v,0)});
   const disp=new Map(); for(const s of mat.values()){const k=dispKey(s.size); disp.set(k,(disp.get(k)||0)+1)}
-  bars("c3",["1","2","3","4","5","6 o más"].filter(k=>disp.has(k)).map(k=>({l:k+(k==="1"?" bodega":" bodegas"),v:disp.get(k),t:`${nf(disp.get(k))} materiales con stock en ${k} bodega(s)`,f:{t:"disp",v:k,l:`Materiales con stock en ${k} ${k==="1"?"bodega":"bodegas"}`}})),nf,{l:"Total materiales con stock",v:mat.size});
-  bars("c4",[...bodU].map(([l,v])=>({l,v,f:{t:"bodega",v:l,l:"Bodega "+l}})).sort((a,b)=>b.v-a.v).slice(0,15),nf,{l:"Total unidades (todas las bodegas)",v:[...bodU.values()].reduce((a,v)=>a+v,0)});
+  bars("c3",["1","2","3","4","5","6 o más"].filter(k=>disp.has(k)).map(k=>({l:k+(k==="1"?" bodega":" bodegas"),v:disp.get(k),m:din(vDisp,k),t:`${nf(disp.get(k))} materiales con stock en ${k} bodega(s)`,f:{t:"disp",v:k,l:`Materiales con stock en ${k} ${k==="1"?"bodega":"bodegas"}`}})),nf,{l:"Total materiales con stock",v:mat.size,m:vT});
+  bars("c4",[...bodU].map(([l,v])=>({l,v,m:din(vBod,l),f:{t:"bodega",v:l,l:"Bodega "+l}})).sort((a,b)=>b.v-a.v).slice(0,15),nf,{l:"Total unidades (todas las bodegas)",m:vT,v:[...bodU.values()].reduce((a,v)=>a+v,0)});
   $("dinfo").textContent="Corte: "+corte.toLocaleString("es-EC");
 }
 $("dgo").onclick=async()=>{
@@ -710,9 +750,10 @@ function renderRot(){
   kp(nf(f.filter(x=>x.s>0).length),nf(cnt("Alta")),nf(cnt("Baja")),nf(cnt("Sin movimiento")),nf(cnt("Sin stock")));
   const lista=f.filter(x=>ROTCL.has(x.cl)).sort((a,b)=>o==="cons"?b.cons-a.cons:o==="stk"?b.s-a.s:o==="cob"?((b.cob??-1)-(a.cob??-1))||(b.s-a.s):((a.cob??1e12)-(b.cob??1e12))||(b.cons-a.cons));
   const LIM=500;
-  B.innerHTML=lista.slice(0,LIM).map(x=>`<tr><td>${esc(x.c??"")}</td><td class="name">${esc(x.n??"")}</td><td>${esc(grp(x.c))}</td><td>${esc(x.u??"")}</td><td>${esc(x.emp)}</td><td class="n">${fm1(x.s)}</td><td class="n">${fm1(x.cons)}</td><td class="n">${fm1(x.men)}</td><td class="n">${x.rot==null?"—":fm1(x.rot)}</td><td class="n">${x.dias==null?"—":nf(x.dias)}</td><td>${x.cl}</td></tr>`).join("");
+  B.innerHTML=lista.slice(0,LIM).map(x=>`<tr><td>${esc(x.c??"")}</td><td class="name">${esc(x.n??"")}</td><td>${esc(grp(x.c))}</td><td>${esc(x.u??"")}</td><td>${esc(x.emp)}</td><td class="n">${fm1(x.s)}</td><td class="n">${fm1(x.cons)}</td><td class="n">${fm1(x.men)}</td><td class="n">${x.rot==null?"—":fm1(x.rot)}</td><td class="n">${x.dias==null?"—":nf(x.dias)}</td><td>${x.cl}</td><td class="n">${usd(puDe(x))}</td><td class="n">${usd(x.val)}</td></tr>`).join("");
   { const ts=lista.reduce((t,x)=>t+x.s,0), tc=lista.reduce((t,x)=>t+x.cons,0), tm=lista.reduce((t,x)=>t+x.men,0);
-    $("rFoot").innerHTML=lista.length?`<tr><td>Total</td><td>${nf(lista.length)} materiales</td><td></td><td></td><td></td><td class="n">${fm1(ts)}</td><td class="n">${fm1(tc)}</td><td class="n">${fm1(tm)}</td><td></td><td></td><td></td></tr>`:"" }
+    $("rFoot").innerHTML=lista.length?`<tr><td>Total</td><td>${nf(lista.length)} materiales</td><td></td><td></td><td></td><td class="n">${fm1(ts)}</td><td class="n">${fm1(tc)}</td><td class="n">${fm1(tm)}</td><td></td><td></td><td></td><td></td><td class="n">${sumaVal(lista)||"—"}</td></tr>`:"" }
+  { kv("r1",sumaVal(f.filter(x=>x.s>0))); for(const [i,c] of [["r2","Alta"],["r3","Baja"],["r4","Sin movimiento"]]) kv(i,sumaVal(f.filter(x=>x.cl===c))) }
   E.style.display=lista.length?"none":"block"; if(!lista.length) E.textContent="Sin materiales para este criterio.";
   $("rCount").textContent=`${nf(lista.length)} materiales`+(lista.length>LIM?` · mostrando los primeros ${LIM} (el Excel trae todos)`:"");
 }
@@ -742,7 +783,7 @@ function gbars(id,data,fmt,tot){ /* data: [{l,v,c,t,g}] g = seleccion que abre e
   data=[...data].sort((a,b)=>b.v-a.v);
   const el=$(id); if(!data.length){el.innerHTML='<div class="empty" style="padding:16px">Sin datos</div>';return}
   const mx=Math.max(...data.map(d=>d.v))||1;
-  el.innerHTML=data.map((d,i)=>`<div class="hb${d.s?" dos":""}${sameG(d.g)?" sel":""}" data-i="${i}" title="Clic para ver el detalle"><span class="lb">${d.dot?dotF(d.dot):""}${esc(d.l)}${d.s?`<small>${esc(d.s)}</small>`:""}</span><span class="tr"><span class="fl" style="width:${(Math.max(d.v,0)/mx*100).toFixed(1)}%;${d.c?"background:"+d.c:""}"></span></span><span class="v">${fmt(d.v)}</span></div>`).join("")+totRow(fmt,tot,data);
+  el.innerHTML=data.map((d,i)=>`<div class="hb${d.s?" dos":""}${sameG(d.g)?" sel":""}" data-i="${i}" title="Clic para ver el detalle"><span class="lb">${d.dot?dotF(d.dot):""}${esc(d.l)}${d.s?`<small>${esc(d.s)}</small>`:""}</span><span class="tr"><span class="fl" style="width:${(Math.max(d.v,0)/mx*100).toFixed(1)}%;${d.c?"background:"+d.c:""}"></span></span><span class="v">${fmt(d.v)}${d.m?`<small>${d.m}</small>`:""}</span></div>`).join("")+totRow(fmt,tot,data);
   el.onmousemove=e=>{const r=e.target.closest(".hb"); if(!r) return hideTip(); const d=data[+r.dataset.i]; showTip(e,d.t||`${d.l}: ${fmt(d.v)}`)};
   el.onmouseleave=hideTip;
   el.onclick=e=>{const r=e.target.closest(".hb"); if(!r) return; const d=data[+r.dataset.i]; if(d.g) setGD(sameG(d.g)?null:d.g)};
@@ -804,19 +845,19 @@ Object.keys(KG).forEach(id=>$(id).onclick=()=>{ if(!G) return; setGD(sameG(KG[id
 function detalleG(){
   const box=$("gDet"); if(!GD||!G){ box.style.display="none"; return }
   box.style.display=""; $("gDetChip").textContent=GD.l;
-  const R=G.R, cols=[["Cód. SAP",x=>esc(x.c??"")],["Descripción",x=>esc(x.n??""),"name"],["Und.",x=>esc(x.u??"")],["Empresa",x=>esc(x.emp)],["Grupo de artículo",x=>dotF(x.fam)+esc(x.fam||"")],["Stock",x=>fm1(x.s),"n"],["Consumo "+R.dias+" días",x=>fm1(x.cons),"n"],["Prom. mensual",x=>fm1(x.men),"n"],["Cobertura (meses)",x=>x.cob==null?"—":gf(x.cob),"n"],["Estatus",x=>`<span style="color:${GCOL[x.cl]};font-weight:600">${x.cl}</span>`]];
+  const R=G.R, cols=[["Cód. SAP",x=>esc(x.c??"")],["Descripción",x=>esc(x.n??""),"name"],["Und.",x=>esc(x.u??"")],["Empresa",x=>esc(x.emp)],["Grupo de artículo",x=>dotF(x.fam)+esc(x.fam||"")],["Stock",x=>fm1(x.s),"n"],["Valor stock USD",x=>usd(x.val),"n"],["Consumo "+R.dias+" días",x=>fm1(x.cons),"n"],["Prom. mensual",x=>fm1(x.men),"n"],["Cobertura (meses)",x=>x.cob==null?"—":gf(x.cob),"n"],["Estatus",x=>`<span style="color:${GCOL[x.cl]};font-weight:600">${x.cl}</span>`]];
   if(GD.item){
     const it=G.base0.find(x=>x.k===GD.item), [id,cod]=GD.item.split("|"), e=CONS.map.get(GD.item);
     const alm=rows.filter(r=>String(r.codeSap)===cod&&String(empId(r.sucursal))===id&&r.stock>0).sort((a,b)=>b.stock-a.stock);
     const off=CONS.meses.length-R.N;
     $("gDetBody").innerHTML=(it?`<p style="margin:0 0 8px"><b>${esc(it.c)} · ${esc(it.n)}</b> (${esc(it.emp)}) · ${esc(grp(it.c))} — Stock total ${fm1(it.s)} ${esc(it.u||"")} · Consumo ${R.dias} d: ${fm1(it.cons)} · Prom. mensual ${fm1(it.men)} · Cobertura ${it.cob==null?"—":gf(it.cob)} meses · Estatus <b style="color:${GCOL[it.cl]}">${it.cl}</b></p>`:"")+
-      `<div class="grid2"><div class="scroll"><table><thead><tr><th>Almacén</th><th class="n">Stock</th></tr></thead><tbody>${alm.map(r=>`<tr><td>${esc(r.bodega)}</td><td class="n">${fm1(r.stock)}</td></tr>`).join("")||'<tr><td colspan="2">Sin stock en los almacenes.</td></tr>'}</tbody><tfoot><tr><td>Total</td><td class="n">${fm1(alm.reduce((t,r)=>t+r.stock,0))}</td></tr></tfoot></table></div>
+      `<div class="grid2"><div class="scroll"><table><thead><tr><th>Almacén</th><th class="n">Stock</th><th class="n">Valor USD</th></tr></thead><tbody>${alm.map(r=>`<tr><td>${esc(r.bodega)}</td><td class="n">${fm1(r.stock)}</td><td class="n">${usd(r.valor)}</td></tr>`).join("")||'<tr><td colspan="3">Sin stock en los almacenes.</td></tr>'}</tbody><tfoot><tr><td>Total</td><td class="n">${fm1(alm.reduce((t,r)=>t+r.stock,0))}</td><td class="n">${sumaValor(alm)||"—"}</td></tr></tfoot></table></div>
       <div class="scroll"><table><thead><tr><th>Mes</th><th class="n">Consumo</th></tr></thead><tbody>${CONS.meses.map((m,i)=>i).sort((a,b)=>(e?e.m[b]-e.m[a]:0)||b-a).map(i=>`<tr${i>=off?"":' style="opacity:.55"'}><td>${mlab(CONS.meses[i])}</td><td class="n">${fm1(e?e.m[i]:0)}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total período elegido</td><td class="n">${fm1(e?e.m.slice(off).reduce((t,v)=>t+v,0):0)}</td></tr></tfoot></table></div></div>`;
     $("gDetTot").textContent=`${alm.length} almacenes con stock`; $("gDetNote").textContent="Los meses atenuados quedan fuera del período elegido."; return }
   const U=G.base, srt=GD.sort||((a,b)=>b.cons-a.cons), L=U.filter(x=>GD.fn(x,G)).sort(srt), LIM=300;
   if(GAGR){ const nF=new Map(); for(const x of L) nF.set(x.fam,(nF.get(x.fam)||0)+1); L.sort((a,b)=>nF.get(b.fam)-nF.get(a.fam)||String(a.fam).localeCompare(String(b.fam),"es")||srt(a,b)) }
   const cf=new Map(); for(const x of L) cf.set(x.fam,(cf.get(x.fam)||0)+1); let prev=null;
-  $("gDetBody").innerHTML=`<div class="scroll"><table><thead><tr>${cols.map(c=>`<th class="${c[2]==="n"?"n":""}" style="cursor:default">${c[0]}</th>`).join("")}</tr></thead><tbody>${L.slice(0,LIM).map(x=>{ const h=GAGR&&x.fam!==prev?(prev=x.fam,`<tr><td colspan="${cols.length}" style="background:#f4f6fa;font-weight:600">${dotF(x.fam)}${esc(x.fam)} — ${nf(cf.get(x.fam))} materiales</td></tr>`):""; return h+`<tr>${cols.map(c=>`<td class="${c[2]||""}">${c[1](x)}</td>`).join("")}</tr>`}).join("")||'<tr><td colspan="10">Sin materiales.</td></tr>'}</tbody>${L.length?`<tfoot><tr><td>Total</td><td>${nf(L.length)} materiales</td><td></td><td></td><td></td><td class="n">${fm1(L.reduce((t,x)=>t+x.s,0))}</td><td class="n">${fm1(L.reduce((t,x)=>t+x.cons,0))}</td><td class="n">${fm1(L.reduce((t,x)=>t+x.men,0))}</td><td></td><td></td></tr></tfoot>`:""}</table></div>`;
+  $("gDetBody").innerHTML=`<div class="scroll"><table><thead><tr>${cols.map(c=>`<th class="${c[2]==="n"?"n":""}" style="cursor:default">${c[0]}</th>`).join("")}</tr></thead><tbody>${L.slice(0,LIM).map(x=>{ const h=GAGR&&x.fam!==prev?(prev=x.fam,`<tr><td colspan="${cols.length}" style="background:#f4f6fa;font-weight:600">${dotF(x.fam)}${esc(x.fam)} — ${nf(cf.get(x.fam))} materiales</td></tr>`):""; return h+`<tr>${cols.map(c=>`<td class="${c[2]||""}">${c[1](x)}</td>`).join("")}</tr>`}).join("")||'<tr><td colspan="10">Sin materiales.</td></tr>'}</tbody>${L.length?`<tfoot><tr><td>Total</td><td>${nf(L.length)} materiales</td><td></td><td></td><td></td><td class="n">${fm1(L.reduce((t,x)=>t+x.s,0))}</td><td class="n">${sumaVal(L)||"—"}</td><td class="n">${fm1(L.reduce((t,x)=>t+x.cons,0))}</td><td class="n">${fm1(L.reduce((t,x)=>t+x.men,0))}</td><td></td><td></td></tr></tfoot>`:""}</table></div>`;
   $("gDetTot").textContent=`${nf(L.length)} materiales`; $("gDetNote").textContent=L.length>LIM?`Mostrando los primeros ${LIM}. El Excel (hoja Rotación) trae todos.`:"";
 }
 function renderGer(){
@@ -866,14 +907,18 @@ function renderGer(){
   $("gHd").onclick=hc; $("gHt").onclick=hc;
   Object.keys(KG).forEach(id=>$(id).classList.toggle("sel",sameG(KG[id])));
   const m0=CONS.meses[off], m1=CONS.meses[CONS.meses.length-1]; $("ginfo").textContent=`Consumo de ${perTxt(R)}, cargado a las ${hh(CONSTS)} (el mes en curso cuenta solo los días transcurridos; * = parcial). Stock: el de hoy, cargado a las ${hh(corte)}`;
+  kv("g1",sumaVal(base)); kv("g2",sumaVal(base.filter(x=>x.cl==="Alta")));
+  kv("g3",sumaVal(base.filter(x=>x.cob!=null&&x.s>0))); kv("g4",sumaVal(base.filter(x=>x.rot!=null)));
+  kv("g5",sumaVal(base.filter(x=>x.cons>0&&x.s>0&&x.cob<1))); kv("g6",sumaVal(base.filter(x=>x.cl==="Sin movimiento")));
   /* 1. distribucion */
-  gbars("gc1",CLASES.filter(c=>GCL.has(c)).map(c=>({l:c+" ("+GDES[c]+")",v:cnt(c),c:GCOL[c],t:`${c}: ${nf(cnt(c))} materiales (${pct(cnt(c),base.length)})`,g:{l:"Estatus: "+c,u:"base",fn:x=>x.cl===c,sort:(a,b)=>b.cons-a.cons||b.s-a.s}})),nf,{l:"Total materiales",v:base.length});
+  gbars("gc1",CLASES.filter(c=>GCL.has(c)).map(c=>({l:c+" ("+GDES[c]+")",v:cnt(c),m:sumaVal(base.filter(x=>x.cl===c)),c:GCOL[c],t:`${c}: ${nf(cnt(c))} materiales (${pct(cnt(c),base.length)})`,g:{l:"Estatus: "+c,u:"base",fn:x=>x.cl===c,sort:(a,b)=>b.cons-a.cons||b.s-a.s}})),nf,{l:"Total materiales",v:base.length,m:sumaVal(base)});
   /* 2 y 9. barras apiladas por empresa y por familia */
   const tot=o=>Object.values(o).reduce((a,v)=>a+v,0);
   function stackG(id,keyFn,lim,dot){
     const em=new Map(); for(const x of base){ const k=keyFn(x), o=em.get(k)||em.set(k,{}).get(k); o[x.cl]=(o[x.cl]||0)+1 }
     const L=[...em].sort((a,b)=>tot(b[1])-tot(a[1])).slice(0,lim||1e9), el=$(id);
-    el.innerHTML=L.map(([e,o])=>`<div class="hb${sameG({l:e})?" sel":""}" style="grid-template-columns:minmax(150px,46%) 1fr 56px" data-e="${encodeURIComponent(e)}"><span class="lb">${dot?dotF(e):""}${dot?esc(e).replace(/ · (M\w+)$/,"<small>$1</small>"):esc(e)}</span><span class="tr" style="height:18px;display:flex;border-radius:4px;overflow:hidden">${CLASES.filter(c=>o[c]).map(c=>`<span data-c="${c}" style="width:${(o[c]/tot(o)*100).toFixed(2)}%;background:${GCOL[c]}"></span>`).join("")}</span><span class="v">${nf(tot(o))}</span></div>`).join("")+(L.length?(()=>{ const ag={}; for(const [,o] of em) for(const c in o) ag[c]=(ag[c]||0)+o[c]; return `<div class="tot-row" style="grid-template-columns:minmax(150px,46%) 1fr 56px"><span>${lim?"Total (todas las familias)":"Total"}</span><span style="height:18px;display:flex;border-radius:4px;overflow:hidden">${CLASES.filter(c=>ag[c]).map(c=>`<span style="width:${(ag[c]/tot(ag)*100).toFixed(2)}%;background:${GCOL[c]}" title="${c}: ${nf(ag[c])}"></span>`).join("")}</span><span class="v">${nf(tot(ag))}</span></div>` })():'<div class="empty" style="padding:16px">Sin datos</div>');
+    const porG=new Map(); for(const x of base) if(x.val!=null) porG.set(keyFn(x),(porG.get(keyFn(x))||0)+x.val);
+    el.innerHTML=L.map(([e,o])=>`<div class="hb${sameG({l:e})?" sel":""}" style="grid-template-columns:minmax(150px,46%) 1fr 92px" data-e="${encodeURIComponent(e)}"><span class="lb">${dot?dotF(e):""}${dot?esc(e).replace(/ · (M\w+)$/,"<small>$1</small>"):esc(e)}</span><span class="tr" style="height:18px;display:flex;border-radius:4px;overflow:hidden">${CLASES.filter(c=>o[c]).map(c=>`<span data-c="${c}" style="width:${(o[c]/tot(o)*100).toFixed(2)}%;background:${GCOL[c]}"></span>`).join("")}</span><span class="v">${nf(tot(o))}${porG.has(e)?`<small>${usd(porG.get(e))}</small>`:""}</span></div>`).join("")+(L.length?(()=>{ const ag={}; for(const [,o] of em) for(const c in o) ag[c]=(ag[c]||0)+o[c]; return `<div class="tot-row" style="grid-template-columns:minmax(150px,46%) 1fr 92px"><span>${lim?"Total (todas las familias)":"Total"}</span><span style="height:18px;display:flex;border-radius:4px;overflow:hidden">${CLASES.filter(c=>ag[c]).map(c=>`<span style="width:${(ag[c]/tot(ag)*100).toFixed(2)}%;background:${GCOL[c]}" title="${c}: ${nf(ag[c])}"></span>`).join("")}</span><span class="v">${nf(tot(ag))}${porG.size?`<small>${sumaVal(base)}</small>`:""}</span></div>` })():'<div class="empty" style="padding:16px">Sin datos</div>');
     el.onmousemove=e=>{const r=e.target.closest(".hb"), sg=e.target.closest("[data-c]"); if(!r) return hideTip(); const k=decodeURIComponent(r.dataset.e), o=em.get(k);
       showTip(e, sg?`${k} · ${sg.dataset.c}: ${nf(o[sg.dataset.c])} de ${nf(tot(o))} (${pct(o[sg.dataset.c],tot(o))})`:`${k}: ${nf(tot(o))} materiales`)};
     el.onmouseleave=hideTip;
@@ -884,19 +929,21 @@ function renderGer(){
   $("gLeg").innerHTML=CLASES.filter(c=>GCL.has(c)).map(c=>`<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GCOL[c]};margin-right:4px"></i>${c}</span>`).join("");
   /* 3. cobertura */
   const B=[["Sin consumo (hay stock)",x=>x.cons<=0&&x.s>0,GCOL["Sin movimiento"]],["Menos de 1 mes",x=>x.cob!=null&&x.s>0&&x.cob<1],["1 a 3 meses",x=>x.cob!=null&&x.s>0&&x.cob>=1&&x.cob<=3],["3 a 6 meses",x=>x.cob>3&&x.cob<=6],["6 a 12 meses",x=>x.cob>6&&x.cob<=12],["12 a 24 meses",x=>x.cob>12&&x.cob<=24],["Más de 24 meses",x=>x.cob>24]];
-  gbars("gc3",B.map(([l,f,c])=>({l,v:sel.filter(x=>x.s>0&&f(x)).length,c:c||"#257de0",g:{l:"Cobertura: "+l,u:"sel",fn:x=>x.s>0&&f(x),sort:(a,b)=>(b.cob??1e12)-(a.cob??1e12)||b.s-a.s}})),nf,{l:"Total materiales con stock",v:sel.filter(x=>x.s>0).length});
+  gbars("gc3",B.map(([l,f,c])=>({l,v:sel.filter(x=>x.s>0&&f(x)).length,m:sumaVal(sel.filter(x=>x.s>0&&f(x))),c:c||"#257de0",g:{l:"Cobertura: "+l,u:"sel",fn:x=>x.s>0&&f(x),sort:(a,b)=>(b.cob??1e12)-(a.cob??1e12)||b.s-a.s}})),nf,{l:"Total materiales con stock",v:sel.filter(x=>x.s>0).length,m:sumaVal(sel.filter(x=>x.s>0))});
   /* 4. consumo por mes */
   const keys=new Set(sel.map(x=>x.k)), ms=CONS.meses.slice(off), vals=ms.map((m,i)=>{let n=0; for(const k of keys){const e=CONS.map.get(k); if(e&&e.m[off+i]>0) n++} return n});
-  const W=Math.max(ms.length*56,300), H=190, mx=Math.max(...vals,1), bw=Math.min(36,(W-20)/ms.length-10);
-  $("gc4").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-height:230px" role="img" aria-label="Materiales con consumo por mes">`+vals.map((v,i)=>i).sort((a,b)=>vals[b]-vals[a]||b-a).map((i,pos)=>{const v=vals[i], h=(H-50)*v/mx, x=10+pos*((W-20)/ms.length)+((W-20)/ms.length-bw)/2, on=GD&&GD.l==="Con consumo en "+mlab(ms[i]);
-    return `<g data-i="${i}" style="cursor:pointer"><rect x="${x}" y="${H-30-h}" width="${bw}" height="${h}" rx="3" fill="${on?"#1b64be":"#257de0"}"${on?' stroke="#0b3d6b" stroke-width="2"':""}><title>${mlab(ms[i])}: ${nf(v)} materiales</title></rect><text x="${x+bw/2}" y="${H-34-h}" text-anchor="middle" font-size="11" fill="#444">${nf(v)}</text><text x="${x+bw/2}" y="${H-12}" text-anchor="middle" font-size="11" fill="#777">${mlab(ms[i])}</text></g>`}).join("")+`</svg><div class="tot-row" style="grid-template-columns:1fr auto"><span>Total materiales distintos con consumo en el período</span><span class="v">${nf([...keys].filter(k=>{const e=CONS.map.get(k); return e&&e.m.slice(off).some(v=>v>0)}).length)}</span></div>`;
+  const vMes=ms.map((m,i)=>{let s=0; for(const x of sel){const e=CONS.map.get(x.k), pu=puDe(x); if(e&&pu!=null) s+=e.m[off+i]*pu} return s});
+  const W=Math.max(ms.length*74,300), H=190, mx=Math.max(...vals,1), bw=Math.min(36,(W-20)/ms.length-10);
+  $("gc4").innerHTML=`<svg viewBox="0 0 ${W} ${H+6}" style="width:100%;max-height:250px" role="img" aria-label="Materiales con consumo por mes">`+vals.map((v,i)=>i).sort((a,b)=>vals[b]-vals[a]||b-a).map((i,pos)=>{const v=vals[i], h=(H-50)*v/mx, x=10+pos*((W-20)/ms.length)+((W-20)/ms.length-bw)/2, on=GD&&GD.l==="Con consumo en "+mlab(ms[i]);
+    return `<g data-i="${i}" style="cursor:pointer"><rect x="${x}" y="${H-30-h}" width="${bw}" height="${h}" rx="3" fill="${on?"#1b64be":"#257de0"}"${on?' stroke="#0b3d6b" stroke-width="2"':""}><title>${mlab(ms[i])}: ${nf(v)} materiales</title></rect><text x="${x+bw/2}" y="${H-34-h}" text-anchor="middle" font-size="11" fill="#444">${nf(v)}</text><text x="${x+bw/2}" y="${H-12}" text-anchor="middle" font-size="11" fill="#777">${mlab(ms[i])}</text><text x="${x+bw/2}" y="${H}" text-anchor="middle" font-size="10" font-weight="600" fill="#1a7f4b">${vMes[i]?"$"+nf(vMes[i]):""}</text></g>`}).join("")+`</svg><div class="tot-row" style="grid-template-columns:1fr auto"><span>Total materiales distintos con consumo en el período</span><span class="v">${nf([...keys].filter(k=>{const e=CONS.map.get(k); return e&&e.m.slice(off).some(v=>v>0)}).length)}</span></div>`;
   $("gc4").onclick=e=>{const g=e.target.closest("g[data-i]"); if(!g) return; const i=+g.dataset.i, gg={l:"Con consumo en "+mlab(ms[i]),u:"sel",fn:(x,c)=>{const e2=CONS.map.get(x.k); return !!e2&&e2.m[c.off+i]>0},sort:(a,b)=>((CONS.map.get(b.k)?.m[off+i])||0)-((CONS.map.get(a.k)?.m[off+i])||0)}; setGD(sameG(gg)?null:gg)};
   /* 5-8. top 10 (clic = ficha del material) */
+  const vc=x=>{const pu=puDe(x); return pu==null?null:pu*x.cons}, sv=(l)=>{const a=l.map(vc).filter(v=>v!=null); return a.length?usd(a.reduce((t,v)=>t+v,0)):null};
   const lb=x=>`${x.c} · ${x.n} (${x.emp})`, item=x=>({l:"Material "+lb(x),item:x.k}), top=a=>a.slice(0,10);
-  gbars("gc5",top(sel.filter(x=>x.cons>0).sort((a,b)=>b.cons-a.cons)).map(x=>({l:lb(x),s:x.fam,v:x.cons,dot:x.fam,g:item(x),t:`${lb(x)}: ${fm1(x.cons)} ${x.u||""} en ${R.dias} días · stock ${fm1(x.s)}`})),fm1,{l:"Total Top 10 (unidades mezcladas)"});
-  gbars("gc6",top(sel.filter(x=>x.cons>0&&x.s>0).sort((a,b)=>a.cob-b.cob||b.cons-a.cons)).map(x=>({l:lb(x),s:x.fam,v:x.cob,c:GCOL["Sin movimiento"],dot:x.fam,g:item(x),t:`${lb(x)}: stock ${fm1(x.s)} ${x.u||""}, consumo/mes ${fm1(x.men)} → ${gf(x.cob)} meses`})),gf,{l:"Total materiales listados",v:Math.min(10,sel.filter(x=>x.cons>0&&x.s>0).length),f:nf});
-  gbars("gc7",top(sel.filter(x=>x.cl==="Sin movimiento").sort((a,b)=>b.s-a.s)).map(x=>({l:lb(x),s:x.fam,v:x.s,c:GCOL["Sin movimiento"],dot:x.fam,g:item(x),t:`${lb(x)}: ${fm1(x.s)} ${x.u||""} sin consumo en ${R.dias} días`})),fm1,{l:"Total Top 10 (unidades mezcladas)"});
-  gbars("gc8",top(sel.filter(x=>x.cons>0&&x.s>0).sort((a,b)=>b.cob-a.cob)).map(x=>({l:lb(x),s:x.fam,v:x.cob,c:GCOL["Baja"],dot:x.fam,g:item(x),t:`${lb(x)}: stock ${fm1(x.s)} ${x.u||""} → ${gf(x.cob)} meses de consumo`})),gf,{l:"Total materiales listados",v:Math.min(10,sel.filter(x=>x.cons>0&&x.s>0).length),f:nf});
+  gbars("gc5",top(sel.filter(x=>x.cons>0).sort((a,b)=>b.cons-a.cons)).map(x=>({l:lb(x),s:x.fam,v:x.cons,m:vc(x)==null?null:usd(vc(x)),dot:x.fam,g:item(x),t:`${lb(x)}: ${fm1(x.cons)} ${x.u||""} en ${R.dias} días · stock ${fm1(x.s)}`})),fm1,{l:"Total Top 10 (unidades mezcladas)",m:sv(top(sel.filter(x=>x.cons>0).sort((a,b)=>b.cons-a.cons)))});
+  gbars("gc6",top(sel.filter(x=>x.cons>0&&x.s>0).sort((a,b)=>a.cob-b.cob||b.cons-a.cons)).map(x=>({l:lb(x),s:x.fam,v:x.cob,m:x.val==null?null:usd(x.val),c:GCOL["Sin movimiento"],dot:x.fam,g:item(x),t:`${lb(x)}: stock ${fm1(x.s)} ${x.u||""}, consumo/mes ${fm1(x.men)} → ${gf(x.cob)} meses`})),gf,{l:"Total materiales listados",v:Math.min(10,sel.filter(x=>x.cons>0&&x.s>0).length),f:nf});
+  gbars("gc7",top(sel.filter(x=>x.cl==="Sin movimiento").sort((a,b)=>b.s-a.s)).map(x=>({l:lb(x),s:x.fam,v:x.s,m:x.val==null?null:usd(x.val),c:GCOL["Sin movimiento"],dot:x.fam,g:item(x),t:`${lb(x)}: ${fm1(x.s)} ${x.u||""} sin consumo en ${R.dias} días`})),fm1,{l:"Total Top 10 (unidades mezcladas)"});
+  gbars("gc8",top(sel.filter(x=>x.cons>0&&x.s>0).sort((a,b)=>b.cob-a.cob)).map(x=>({l:lb(x),s:x.fam,v:x.cob,m:x.val==null?null:usd(x.val),c:GCOL["Baja"],dot:x.fam,g:item(x),t:`${lb(x)}: stock ${fm1(x.s)} ${x.u||""} → ${gf(x.cob)} meses de consumo`})),gf,{l:"Total materiales listados",v:Math.min(10,sel.filter(x=>x.cons>0&&x.s>0).length),f:nf});
   detalleG();
 }
 
@@ -938,7 +985,7 @@ function resumenFiltros(){
 function aplicarFiltros(){
   V=null; page=1;
   if(rows.length&&corte){ if(DF) setDF(DF,true); else renderDash(); }
-  render(); resumenFiltros(); renderComp(); renderRot(); renderGer();
+  render(); resumenFiltros(); renderComp(); renderRot(); renderGer(); pintarValor();
 }
 function pintarLista(k){
   const d=document.querySelector(`details.ms[data-k="${k}"]`); if(!d) return;
@@ -1036,12 +1083,12 @@ function poblarComp(){
 }
 function datosComp(){
   const a=$("cA").value,b=$("cB").value; if(!a||!b||a===b) return null;
-  const mA=new Map(),mB=new Map(),inf=new Map();
+  const mA=new Map(),mB=new Map(),inf=new Map(),vA=new Map(),vB=new Map();
   for(const r of calc("bod")){
-    if(r.bodega===a){mA.set(r.idItem,(mA.get(r.idItem)||0)+r.stock);inf.set(r.idItem,r)}
-    else if(r.bodega===b){mB.set(r.idItem,(mB.get(r.idItem)||0)+r.stock);if(!inf.has(r.idItem))inf.set(r.idItem,r)}}
+    if(r.bodega===a){ if(r.valor!=null) vA.set(r.idItem,(vA.get(r.idItem)||0)+r.valor); mA.set(r.idItem,(mA.get(r.idItem)||0)+r.stock);inf.set(r.idItem,r)}
+    else if(r.bodega===b){ if(r.valor!=null) vB.set(r.idItem,(vB.get(r.idItem)||0)+r.valor); mB.set(r.idItem,(mB.get(r.idItem)||0)+r.stock);if(!inf.has(r.idItem))inf.set(r.idItem,r)}}
   const out=[]; for(const [id,r] of inf){const x=mA.get(id)||0,y=mB.get(id)||0;
-    out.push({idItem:id,codeSap:r.codeSap,name:r.name,unidad:r.unidad,a:x,b:y,enA:mA.has(id),enB:mB.has(id),dif:x-y})}
+    out.push({idItem:id,codeSap:r.codeSap,name:r.name,unidad:r.unidad,a:x,b:y,va:vA.get(id)??null,vb:vB.get(id)??null,enA:mA.has(id),enB:mB.has(id),dif:x-y})}
   out.sort((p,q)=>Math.abs(q.dif)-Math.abs(p.dif)||String(p.codeSap).localeCompare(q.codeSap));
   return {a,b,out};
 }
@@ -1055,12 +1102,14 @@ function renderComp(){
   $("thA").textContent=d.a; $("thB").textContent=d.b;
   $("p1").textContent=nf(d.out.filter(x=>x.enA).length); $("p2").textContent=nf(d.out.filter(x=>x.enB).length);
   $("p3").textContent=nf(d.out.filter(x=>x.enA&&x.enB).length); $("p4").textContent=nf(d.out.filter(x=>x.dif!==0).length);
+  { const s=(l,k)=>{const c=l.filter(x=>x[k]!=null); return c.length?usd(c.reduce((t,x)=>t+x[k],0)):""};
+    kv("p1",s(d.out,"va")); kv("p2",s(d.out,"vb")); const am=d.out.filter(x=>x.enA&&x.enB); kv("p3",s(am,"va")&&`A ${s(am,"va")} · B ${s(am,"vb")}`) }
   const LIM=500, fm=v=>v.toLocaleString("es-EC");
   body.innerHTML=lista.slice(0,LIM).map(x=>`<tr><td>${x.codeSap??""}</td><td class="name">${esc(x.name??"")}</td><td>${esc(grp(x.codeSap))}</td><td>${x.unidad??""}</td>
     <td class="n">${x.enA?fm(x.a):'<span class="only">—</span>'}</td><td class="n">${x.enB?fm(x.b):'<span class="only">—</span>'}</td>
-    <td class="n ${x.dif>0?"dif-p":x.dif<0?"dif-n":""}">${x.dif>0?"+":""}${fm(x.dif)}</td></tr>`).join("");
+    <td class="n ${x.dif>0?"dif-p":x.dif<0?"dif-n":""}">${x.dif>0?"+":""}${fm(x.dif)}</td><td class="n">${usd(x.va)}</td><td class="n">${usd(x.vb)}</td><td class="n">${x.va==null&&x.vb==null?"—":usd((x.va||0)-(x.vb||0))}</td></tr>`).join("");
   { const sa=lista.reduce((t,x)=>t+(x.enA?x.a:0),0), sb=lista.reduce((t,x)=>t+(x.enB?x.b:0),0), sd=lista.reduce((t,x)=>t+x.dif,0);
-    $("cFoot").innerHTML=lista.length?`<tr><td>Total</td><td>${nf(lista.length)} materiales</td><td></td><td></td><td class="n">${fm(sa)}</td><td class="n">${fm(sb)}</td><td class="n">${sd>0?"+":""}${fm(sd)}</td></tr>`:"" }
+    $("cFoot").innerHTML=lista.length?`<tr><td>Total</td><td>${nf(lista.length)} materiales</td><td></td><td></td><td class="n">${fm(sa)}</td><td class="n">${fm(sb)}</td><td class="n">${sd>0?"+":""}${fm(sd)}</td><td class="n">${usd(lista.reduce((t,x)=>t+(x.va||0),0))}</td><td class="n">${usd(lista.reduce((t,x)=>t+(x.vb||0),0))}</td><td class="n">${usd(lista.reduce((t,x)=>t+(x.va||0)-(x.vb||0),0))}</td></tr>`:"" }
   E.style.display=lista.length?"none":"block"; if(!lista.length) E.textContent="Sin materiales para este criterio.";
   $("cCount").textContent=`${nf(lista.length)} materiales`+(lista.length>LIM?` · mostrando los primeros ${LIM} (el Excel trae todos)`:"");
 }
@@ -1105,7 +1154,7 @@ async function exportarExcel(){
   /* 4. Comparacion (si hay dos almacenes elegidos) */
   const cmp=datosComp();
   if(cmp){ ws=XLSX.utils.json_to_sheet(cmp.out.map(x=>({"Cód. SAP":x.codeSap,"Descripción":x.name,"Grupo de artículo":grp(x.codeSap),"Unidad":x.unidad,
-      ["A: "+cmp.a]:x.enA?x.a:"",["B: "+cmp.b]:x.enB?x.b:"","Diferencia (A − B)":x.dif,"Situación":x.enA&&x.enB?"En ambos":x.enA?"Solo en A":"Solo en B"})));
+      ["A: "+cmp.a]:x.enA?x.a:"",["B: "+cmp.b]:x.enB?x.b:"","Diferencia (A − B)":x.dif,"Valor A USD":x.va??"","Valor B USD":x.vb??"","Situación":x.enA&&x.enB?"En ambos":x.enA?"Solo en A":"Solo en B"})));
     ws["!cols"]=cols([12,48,34,8,26,26,16,12]); XLSX.utils.book_append_sheet(wb,ws,"Comparación"); }
   /* 5a. Rotacion (si se cargo el consumo) */
   if(CONS){ const RR=calcRot(); ws=XLSX.utils.json_to_sheet(RR.filas.filter(x=>ROTCL.has(x.cl)).sort((a,b)=>b.cons-a.cons).map(x=>({"Cód. SAP":x.c,"Descripción":x.n,"Grupo de artículo":grp(x.c),"Unidad":x.u,"Empresa":x.emp,"Stock hoy":x.s,"Precio USD":x.val!=null&&x.s>0?x.val/x.s:"","Valor stock USD":x.val??"",
@@ -1139,8 +1188,9 @@ function render(){
   $("k1").textContent=new Set(r.map(x=>x.codeSap)).size.toLocaleString("es-EC");
   $("k2").textContent=r.reduce((a,x)=>a+x.stock,0).toLocaleString("es-EC");
   $("k3").textContent=new Set(r.map(x=>x.bodega)).size;
+  kv("k1",sumaValor(r)); kv("k2",sumaValor(r));
   { const c=(CBOD&&REFB.get(CBOD))||corte; $("k4").textContent=c?horaL(c):"–"; }
-  $("tFoot").innerHTML=r.length?`<tr><td>Total</td><td>${new Set(r.map(x=>x.codeSap)).size.toLocaleString("es-EC")} materiales · ${r.length.toLocaleString("es-EC")} registros</td><td></td><td></td><td></td><td></td><td>${new Set(r.map(x=>x.bodega)).size} bodegas</td><td class="n">${r.reduce((a,x)=>a+x.stock,0).toLocaleString("es-EC")}</td><td></td><td class="n">${usd(r.reduce((a,x)=>a+(x.valor||0),0))}</td></tr>`:"";
+  $("tFoot").innerHTML=r.length?`<tr><td>Total</td><td>${new Set(r.map(x=>x.codeSap)).size.toLocaleString("es-EC")} materiales · ${r.length.toLocaleString("es-EC")} registros</td><td></td><td></td><td></td><td></td><td>${new Set(r.map(x=>x.bodega)).size} bodegas</td><td class="n">${r.reduce((a,x)=>a+x.stock,0).toLocaleString("es-EC")}</td><td></td><td class="n">${sumaValor(r)||"—"}</td></tr>`:"";
   $("count").textContent=r.length.toLocaleString("es-EC")+" registros";$("pg").textContent=page+" / "+tp;
   $("prev").disabled=page<=1;$("next").disabled=page>=tp}
 function csv(){const r=filtered(),h=["codeSap","code","name","grupo","unidad","sucursal","centro","bodega","stock","precio","valor"],q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
@@ -1192,14 +1242,15 @@ function aplicarPlantilla(x){
   refrescarMaestro();
   return `Cargado: ${nf(nc)} centros, ${nf(na)} almacenes, ${nf(nk)} campamentos, ${nf(np)} precios a mano y ${nf(ns)} precios de SAP por material y centro.`+(ns?` En el archivo hay ${nf(x.ceros.size)} registros material × centro en valor 0.`:"")+(x.malos.length?`\n${x.malos.length} filas ignoradas:\n`+x.malos.slice(0,8).join("\n"):"");
 }
-$("dFile").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; $("dMsg").textContent="Leyendo "+f.name+"…";
+$("dFile").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; $("dMsg").textContent="Leyendo "+f.name+"…"; prog("Leyendo "+f.name+"… (puede tardar un momento)");
   try{ if(f.size>25e6) throw new Error("el archivo pesa más de 25 MB");
     await cargarXLSX(); await new Promise(z=>setTimeout(z,50)); const buf=await f.arrayBuffer();
     const hojas=XLSX.read(buf,{type:"array",bookSheets:true}).SheetNames, op={type:"array",dense:true};
     if(hojas.includes("Data")&&hojas.includes("Resumen Materiales")) op.sheets=["Data"]; /* Data trae la cantidad base */
     const wb=XLSX.read(buf,op); if(op.sheets) wb.SheetNames=op.sheets;
     $("dMsg").textContent=aplicarPlantilla(leerPlantilla(wb.SheetNames.map(n=>[n,XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,blankrows:false,defval:""})]))) }
-  catch(x){ $("dMsg").textContent="No se pudo leer el archivo: "+x.message } };
+  catch(x){ $("dMsg").textContent="No se pudo leer el archivo: "+x.message }
+  prog($("dMsg").textContent); setTimeout(()=>prog(""),12000); };
 function listaAlmacenes(){ return M.alm.length?M.alm:WH.map(w=>({c:datosAlm(w.code,w.name,w.companyName).centro,a:w.code,d:w.name||""})) }
 function catalogoStock(){ const m=new Map(); for(const r of rows) if(!m.has(String(r.codeSap))) m.set(String(r.codeSap),r.name); return m }
 function nombresItem(){ return new Map((ITEMS||[]).map(i=>[String(i.codeSap),i.name])) }
